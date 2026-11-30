@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/api_service.dart';
+import '../services/notification_service.dart';
 import '../utils/theme.dart';
 
 class NotificationSettingsScreen extends StatefulWidget {
@@ -168,6 +169,15 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
     await ApiService.updateUserSettings({
       'notification_enabled': hasActive,
     });
+
+    // Jadwalkan / batalkan pengingat harian sesuai preferensi
+    if (key == 'pref_pengingat_anggaran') {
+      if (value) {
+        await NotificationService.instance.schedulePengingatHarian(jamHari: 20, menitHari: 0);
+      } else {
+        await NotificationService.instance.cancelAll();
+      }
+    }
   }
 
   /// Tandai semua notifikasi terbaca di Backend (PUT /api/notifications/read-all)

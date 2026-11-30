@@ -32,6 +32,7 @@ import { ReportRepository } from './ReportRepository';
 import { SettingsRepository } from './SettingsRepository';
 import { AuditRepository } from './AuditRepository';
 import { SummaryRepository } from './SummaryRepository';
+import { DeviceTokenRepository } from './DeviceTokenRepository';
 
 export {
   UserRepository,
@@ -47,6 +48,7 @@ export {
   SettingsRepository,
   AuditRepository,
   SummaryRepository,
+  DeviceTokenRepository,
 };
 
 export const userRepository = new UserRepository();
@@ -62,3 +64,4 @@ export const reportRepository = new ReportRepository();
 export const settingsRepository = new SettingsRepository();
 export const auditRepository = new AuditRepository();
 export const summaryRepository = new SummaryRepository();
+export const deviceTokenRepository = new DeviceTokenRepository();

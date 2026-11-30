@@ -59,6 +59,7 @@ INFORMASI KONTEKS:
         tools: [{ functionDeclarations: TOOL_DECLARATIONS }],
         temperature: 0.4,
         maxOutputTokens: 700,
+        responseMimeType: "application/json",
       },
     }));
 

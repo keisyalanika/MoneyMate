@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../models/budget_model.dart';
 import '../models/category_model.dart';
 import '../services/api_service.dart';
+import '../services/notification_service.dart';
 import '../utils/budget_icons.dart';
 import '../utils/currency_formatter.dart';
 import 'kelola_kategori_screen.dart';
@@ -89,6 +90,17 @@ class _BudgetScreenState extends State<BudgetScreen> {
       _monthIncome = income;
       _isLoading = false;
     });
+
+    // Kirim notifikasi lokal untuk anggaran yang mendekati/melebihi batas
+    for (final item in budgetItems) {
+      final pct = (item['percent'] as num).toDouble();
+      if (pct >= 80) {
+        await NotificationService.instance.showBudgetWarning(
+          kategori: item['title']?.toString() ?? 'Kategori',
+          persen: pct.round(),
+        );
+      }
+    }
   }
 
   void _changeMonth(int delta) {

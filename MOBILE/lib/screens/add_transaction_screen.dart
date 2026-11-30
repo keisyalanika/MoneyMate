@@ -11,6 +11,7 @@ import '../utils/currency_formatter.dart';
 import '../models/category_model.dart';
 import '../services/api_service.dart';
 import '../services/auth_provider.dart';
+import '../services/notification_service.dart';
 import '../services/receipt_scanner_service.dart';
 import '../utils/budget_icons.dart';
 import 'transaction_screen.dart';
@@ -498,6 +499,14 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     'date': DateFormat('yyyy-MM-dd').format(_selectedDate),
                   };
                   newTransactionNotifier.value = txMap;
+
+                  // Tampilkan push notification lokal
+                  final formatter = NumberFormat('#,###', 'id_ID');
+                  await NotificationService.instance.showTransaksiTersimpan(
+                    kategori: _selectedCategory,
+                    nominal: 'Rp ${formatter.format(amount.round())}',
+                    tipe: isIncome ? 'pemasukan' : 'pengeluaran',
+                  );
 
                   if (!mounted) return;
                   NotificationHelper.showTopNotification(context, 'Transaksi berhasil dicatat!');

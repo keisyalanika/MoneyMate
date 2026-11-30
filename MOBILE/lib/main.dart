@@ -6,6 +6,7 @@ import 'services/auth_provider.dart';
 import 'services/database_service.dart';
 import 'services/preferences_service.dart';
 import 'services/offline_first_service.dart';
+import 'services/notification_service.dart';
 import 'providers/data_provider.dart';
 import 'providers/user_provider.dart';
 import 'utils/theme.dart';
@@ -18,6 +19,9 @@ void main() async {
 
   await initializeDateFormatting('id_ID', null);
 
+  // Inisialisasi push notification lokal
+  await NotificationService.instance.init();
+
   // Inisialisasi service-service penyimpanan lokal
   final db = AppDatabase();
   final prefs = await PreferencesService.getInstance();
@@ -26,6 +30,10 @@ void main() async {
   // Pulihkan sesi login yang tersimpan sebelum UI pertama kali tampil
   final authProvider = AuthProvider();
   await authProvider.initialize();
+
+  // Inisialisasi push notification remote (FCM) dan sinkronkan token ke backend
+  // bila pengguna sudah login. Dilewati aman jika Firebase belum dikonfigurasi.
+  await NotificationService.instance.initFcm();
 
   runApp(
     MultiProvider(
