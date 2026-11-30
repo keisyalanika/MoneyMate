@@ -13,8 +13,8 @@ import '../services/api_service.dart';
 import '../services/auth_provider.dart';
 import '../services/notification_service.dart';
 import '../services/receipt_scanner_service.dart';
+import '../state/app_notifiers.dart';
 import '../utils/budget_icons.dart';
-import 'transaction_screen.dart';
 
 class AddTransactionScreen extends StatefulWidget {
   const AddTransactionScreen({super.key});
@@ -923,6 +923,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         return;
       }
 
+      if (!mounted) return;
       final file = File(pickedFile.path);
       setState(() {
         _receiptImage = file;
@@ -1423,6 +1424,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         );
       },
     ).then((selectedVal) {
+      if (!mounted) return;
       if (selectedVal != null && selectedVal is String) {
         setState(() {
           _selectedCategory = selectedVal;

@@ -39,6 +39,7 @@ function toAdminUser(user: BackendUser): AdminUser {
     email: user.email,
     phone: user.phone || "-",
     joinedAt,
+    joinedAtRaw: user.created_at ?? "",
     status: active ? "Aktif" : "Nonaktif",
   };
 }
@@ -90,6 +91,7 @@ export const userService = {
         month: "short",
         year: "numeric",
       }).format(new Date()),
+      joinedAtRaw: created.created_at ?? new Date().toISOString(),
       status: input.status,
     };
   },

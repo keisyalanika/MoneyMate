@@ -7,6 +7,14 @@ const TOP = 34;
 const BOTTOM = 126;
 
 export function LineChart({ data }: { data: UserGrowthPoint[] }) {
+  if (data.length === 0) {
+    return (
+      <div className="flex h-[150px] w-full items-center justify-center rounded-xl bg-field text-[11px] text-subtle">
+        Belum ada data pertumbuhan.
+      </div>
+    );
+  }
+
   const max = Math.max(...data.map((d) => d.count));
   const min = Math.min(...data.map((d) => d.count));
   const span = Math.max(1, max - min);
@@ -22,6 +30,7 @@ export function LineChart({ data }: { data: UserGrowthPoint[] }) {
   const poly = points.map((p) => `${p.x},${p.y}`).join(" ");
   const area = `${poly} ${points[points.length - 1].x},${H} ${points[0].x},${H}`;
   const last = points[points.length - 1];
+  const labelX = Math.min(Math.max(last.x, 78), W - 4);
 
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Pertumbuhan pengguna">
@@ -59,8 +68,8 @@ export function LineChart({ data }: { data: UserGrowthPoint[] }) {
       ))}
 
       <g>
-        <rect x={last.x - 74} y={2} width={78} height={20} rx={8} fill="#FFF7F2" />
-        <text x={last.x - 35} y={16} textAnchor="middle" fontSize={9} fontWeight={700} fill="#D95B27">
+        <rect x={labelX - 74} y={2} width={78} height={20} rx={8} fill="#FFF7F2" />
+        <text x={labelX - 35} y={16} textAnchor="middle" fontSize={9} fontWeight={700} fill="#D95B27">
           {last.count} pengguna baru
         </text>
       </g>

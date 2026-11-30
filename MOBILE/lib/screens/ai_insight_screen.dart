@@ -35,7 +35,7 @@ class _AiInsightScreenState extends State<AiInsightScreen> with SingleTickerProv
     final summary = await ApiService.fetchSummary();
     if (!mounted) return;
     setState(() {
-      _summary = ApiService.lastSummaryOk ? summary : {};
+      _summary = summary ?? {};
       _isLoadingSummary = false;
     });
   }

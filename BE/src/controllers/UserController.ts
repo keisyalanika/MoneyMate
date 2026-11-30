@@ -86,6 +86,7 @@ export class UserController {
     return AppBaseResponse.success(res, {
       id: user.id,
       name: user.name,
+      nickname: user.nickname || '',
       email: user.email,
       phone: user.phone || '',
       avatar_url: user.avatar_url,
@@ -97,8 +98,23 @@ export class UserController {
 
   updateProfileMe = asyncHandler(async (req: AuthRequest, res: Response) => {
     const userId = req.user?.id || 1;
-    const { name, phone, avatar_url } = req.body;
-    const updated = await this.users.updateUser(userId, { name, phone, avatar_url });
+    const { name, nickname, phone, avatar_url } = req.body;
+
+    let normalizedNickname: string | null | undefined;
+    if (nickname === undefined) {
+      normalizedNickname = undefined;
+    } else if (nickname === null) {
+      normalizedNickname = null;
+    } else {
+      normalizedNickname = String(nickname).trim().slice(0, 100) || null;
+    }
+
+    const updated = await this.users.updateUser(userId, {
+      name,
+      nickname: normalizedNickname,
+      phone,
+      avatar_url,
+    });
 
     return AppBaseResponse.success(res, updated, 'Profil berhasil diperbarui');
   });

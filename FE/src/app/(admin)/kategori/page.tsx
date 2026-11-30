@@ -49,6 +49,11 @@ const ICONS: Record<string, Icons.LucideIcon> = {
   activity: Icons.Activity,
   wallet: Icons.Wallet,
   award: Icons.Award,
+  laptop: Icons.Laptop,
+  heart: Icons.Heart,
+  "trending-up": Icons.TrendingUp,
+  "plus-circle": Icons.PlusCircle,
+  "minus-circle": Icons.MinusCircle,
 };
 
 function CategoryIcon({ name }: { name: string }) {
@@ -60,7 +65,7 @@ function CategoryIcon({ name }: { name: string }) {
   );
 }
 
-const columns: ColumnDef<AdminCategory, any>[] = [
+const columns: ColumnDef<AdminCategory>[] = [
   {
     id: "name",
     accessorKey: "name",

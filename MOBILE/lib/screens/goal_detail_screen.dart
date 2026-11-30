@@ -143,6 +143,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
   }
 
   Future<void> _loadFunds() async {
+    if (!mounted) return;
     setState(() => _isLoadingHistory = true);
     final funds = await ApiService.fetchGoalFunds(_goalId);
     if (!mounted) return;

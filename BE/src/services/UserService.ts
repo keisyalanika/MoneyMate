@@ -21,10 +21,17 @@ export class UserService {
   }
 
   /** CREATE user (register) */
-  async createUser(data: { name: string; email: string; password: string; phone?: string | null }) {
+  async createUser(data: {
+    name: string;
+    nickname?: string | null;
+    email: string;
+    password: string;
+    phone?: string | null;
+  }) {
     const passwordHash = await bcrypt.hash(data.password, 10);
     const user = await this.users.create({
       name: data.name,
+      nickname: data.nickname,
       email: data.email,
       passwordHash,
       phone: data.phone,
@@ -33,13 +40,22 @@ export class UserService {
     return {
       id: user.id,
       name: user.name,
+      nickname: user.nickname,
       email: user.email,
       role: user.role,
     };
   }
 
   /** UPDATE user profile */
-  updateUser(id: number, data: { name?: string; phone?: string | null; avatar_url?: string | null }) {
+  updateUser(
+    id: number,
+    data: {
+      name?: string;
+      nickname?: string | null;
+      phone?: string | null;
+      avatar_url?: string | null;
+    }
+  ) {
     return this.users.update(id, data);
   }
 

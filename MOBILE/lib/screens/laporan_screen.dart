@@ -44,8 +44,8 @@ class _LaporanScreenState extends State<LaporanScreen> {
 
     if (!mounted) return;
     setState(() {
-      _transactions = list;
-      _error = ApiService.lastTransactionsOk ? null : 'Gagal memuat data dari server.';
+      _transactions = list ?? [];
+      _error = list == null ? 'Gagal memuat data dari server.' : null;
       _isLoading = false;
       _selectedChartIndex = null;
     });

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'package:provider/provider.dart';
 import 'navigation/app_router.dart';
+import 'navigation/navigator_key.dart';
 import 'services/auth_provider.dart';
 import 'services/database_service.dart';
 import 'services/preferences_service.dart';
@@ -67,6 +68,7 @@ class MoneyMateApp extends StatelessWidget {
       title: 'MoneyMate',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
+      navigatorKey: appNavigatorKey,
       initialRoute: AppRouter.splash,
       onGenerateRoute: AppRouter.generateRoute,
     );

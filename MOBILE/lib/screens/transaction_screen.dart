@@ -3,10 +3,8 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../utils/theme.dart';
 import '../services/auth_provider.dart';
+import '../state/app_notifiers.dart';
 import 'add_transaction_screen.dart';
-
-// Notifier transaksi terakhir (dipakai untuk refresh daftar setelah tambah transaksi)
-final ValueNotifier<Map<String, dynamic>?> newTransactionNotifier = ValueNotifier(null);
 
 class TransactionScreen extends StatefulWidget {
   final bool showBackButton;

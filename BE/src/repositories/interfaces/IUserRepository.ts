@@ -7,6 +7,7 @@ export interface UserWithBalance extends User {
 
 export interface CreateUserData {
   name: string;
+  nickname?: string | null;
   email: string;
   passwordHash: string;
   phone?: string | null;
@@ -15,6 +16,7 @@ export interface CreateUserData {
 
 export interface UpdateUserData {
   name?: string;
+  nickname?: string | null;
   phone?: string | null;
   avatar_url?: string | null;
 }

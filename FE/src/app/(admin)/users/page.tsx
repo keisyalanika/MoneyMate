@@ -32,7 +32,7 @@ import { initialOf } from "@/lib/format";
 import { useTableStore } from "@/stores/tableStore";
 import type { AdminUser } from "@/types";
 
-const columns: ColumnDef<AdminUser, any>[] = [
+const columns: ColumnDef<AdminUser>[] = [
   {
     id: "name",
     accessorKey: "name",
@@ -57,7 +57,12 @@ const columns: ColumnDef<AdminUser, any>[] = [
     enableSorting: false,
     cell: ({ getValue }) => <span className="text-ink">{getValue<string>()}</span>,
   },
-  { accessorKey: "joinedAt", header: "Terdaftar" },
+  {
+    id: "joinedAt",
+    accessorFn: (row) => row.joinedAtRaw,
+    header: "Terdaftar",
+    cell: ({ row }) => <span className="text-subtle">{row.original.joinedAt}</span>,
+  },
   {
     accessorKey: "status",
     header: "Status",

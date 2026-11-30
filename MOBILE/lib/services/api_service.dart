@@ -21,6 +21,9 @@ class ApiService {
   }
   static String? token;
 
+  /// Timeout default panggilan API agar UI tidak menggantung.
+  static const Duration _apiTimeout = Duration(seconds: 12);
+
   static Map<String, String> get headers {
     final map = {'Content-Type': 'application/json'};
     if (token != null && token!.isNotEmpty) {
@@ -95,43 +98,35 @@ class ApiService {
     }
   }
 
-  static bool lastSummaryOk = false;
   static bool lastAuthFailed = false;
 
-  static Future<Map<String, dynamic>> fetchSummary() async {
-    lastSummaryOk = false;
+  /// Mengembalikan `null` bila request gagal agar pemanggil tidak menampilkan
+  /// angka nol seolah-olah data valid.
+  static Future<Map<String, dynamic>?> fetchSummary() async {
     try {
-      final response = await http.get(Uri.parse('$baseUrl/summary'), headers: headers);
+      final response = await http.get(Uri.parse('$baseUrl/summary'), headers: headers).timeout(_apiTimeout);
       if (response.statusCode == 401) lastAuthFailed = true;
       if (response.statusCode == 200) {
-        lastSummaryOk = true;
         final data = json.decode(response.body);
-        return data['data'];
+        final payload = data['data'];
+        if (payload is Map<String, dynamic>) return payload;
       }
     } catch (e) {
       if (kDebugMode) {
         debugPrint('API Error fetchSummary: $e');
       }
     }
-    return {
-      'totalBalance': 0,
-      'totalIncome': 0,
-      'totalExpense': 0,
-    };
+    return null;
   }
 
-  static bool lastTransactionsOk = false;
-
-  static Future<List<TransactionModel>> fetchTransactions({
+  /// Mengembalikan `null` bila request gagal, sehingga pemanggil dapat
+  /// membedakan "gagal" dari "memang kosong" dan tidak salah menampilkan error.
+  static Future<List<TransactionModel>?> fetchTransactions({
     String? categoryId,
     DateTime? startDate,
     DateTime? endDate,
     int? limit,
   }) async {
-    lastTransactionsOk = false;
-    final hasFilters =
-        categoryId != null || startDate != null || endDate != null || limit != null;
-
     try {
       String dateParam(DateTime value) {
         final m = value.month.toString().padLeft(2, '0');
@@ -147,21 +142,20 @@ class ApiService {
           if (limit != null) 'limit': '$limit',
         },
       );
-      final response = await http.get(uri, headers: headers);
+      final response = await http.get(uri, headers: headers).timeout(_apiTimeout);
       if (response.statusCode == 401) lastAuthFailed = true;
       if (response.statusCode == 200) {
-        lastTransactionsOk = true;
         final Map<String, dynamic> body = json.decode(response.body);
         final List<dynamic> list = body['data'];
-        return list.map((e) => TransactionModel.fromJson(e)).toList();
+        final parsed = list.map((e) => TransactionModel.fromJson(e)).toList();
+        return parsed;
       }
     } catch (e) {
       if (kDebugMode) {
         debugPrint('API Error fetchTransactions: $e');
       }
     }
-    if (hasFilters) return [];
-    return [];
+    return null;
   }
 
   static Future<List<TransactionModel>> fetchCategoryTransactions({
@@ -187,7 +181,7 @@ class ApiService {
           'limit': '30',
         },
       );
-      final response = await http.get(uri, headers: headers);
+      final response = await http.get(uri, headers: headers).timeout(_apiTimeout);
       if (response.statusCode == 200) {
         final Map<String, dynamic> body = json.decode(response.body);
         final List<dynamic> list = body['data'] ?? [];
@@ -207,7 +201,7 @@ class ApiService {
         Uri.parse('$baseUrl/transactions'),
         headers: headers,
         body: json.encode(payload),
-      );
+      ).timeout(_apiTimeout);
       return response.statusCode == 201;
     } catch (e) {
       if (kDebugMode) {
@@ -222,7 +216,7 @@ class ApiService {
       final uri = Uri.parse('$baseUrl/categories').replace(
         queryParameters: type != null ? {'type': type} : null,
       );
-      final response = await http.get(uri, headers: headers);
+      final response = await http.get(uri, headers: headers).timeout(_apiTimeout);
       if (response.statusCode == 200) {
         final Map<String, dynamic> body = json.decode(response.body);
         final List<dynamic> list = body['data'];
@@ -253,7 +247,7 @@ class ApiService {
           'type': type,
           if (icon != null) 'icon': icon,
         }),
-      );
+      ).timeout(_apiTimeout);
       final body = json.decode(response.body);
       if (response.statusCode == 201) {
         return CategoryModel.fromJson(body['data']);
@@ -284,7 +278,7 @@ class ApiService {
           if (type != null) 'type': type,
           if (icon != null) 'icon': icon,
         }),
-      );
+      ).timeout(_apiTimeout);
       if (response.statusCode == 200) return true;
       final body = json.decode(response.body);
       lastCategoryError = body['message']?.toString();
@@ -303,7 +297,7 @@ class ApiService {
       final response = await http.delete(
         Uri.parse('$baseUrl/categories/$id'),
         headers: headers,
-      );
+      ).timeout(_apiTimeout);
       if (response.statusCode == 200) return true;
       final body = json.decode(response.body);
       lastCategoryError = body['message']?.toString();
@@ -327,7 +321,7 @@ class ApiService {
       final uri = Uri.parse('$baseUrl/budgets').replace(
         queryParameters: query.isEmpty ? null : query,
       );
-      final response = await http.get(uri, headers: headers);
+      final response = await http.get(uri, headers: headers).timeout(_apiTimeout);
       if (response.statusCode == 401) lastAuthFailed = true;
       if (response.statusCode == 200) {
         final Map<String, dynamic> body = json.decode(response.body);
@@ -348,7 +342,7 @@ class ApiService {
         Uri.parse('$baseUrl/budgets'),
         headers: headers,
         body: json.encode(payload),
-      );
+      ).timeout(_apiTimeout);
       return response.statusCode == 201;
     } catch (e) {
       if (kDebugMode) {
@@ -364,7 +358,7 @@ class ApiService {
         Uri.parse('$baseUrl/budgets/$id'),
         headers: headers,
         body: json.encode({'amount': amount}),
-      );
+      ).timeout(_apiTimeout);
       return response.statusCode == 200;
     } catch (e) {
       if (kDebugMode) {
@@ -379,7 +373,7 @@ class ApiService {
       final response = await http.delete(
         Uri.parse('$baseUrl/budgets/$id'),
         headers: headers,
-      );
+      ).timeout(_apiTimeout);
       return response.statusCode == 200;
     } catch (e) {
       if (kDebugMode) {
@@ -510,11 +504,76 @@ class ApiService {
     return updatedAmount;
   }
 
+  static bool _syncingGoals = false;
+
+  /// Kirim goal yang dibuat saat offline ke server, lalu ganti id sementaranya
+  /// dengan id server agar setoran dana bisa dilakukan.
+  static Future<void> _syncPendingGoals() async {
+    if (_syncingGoals) return;
+    if (token == null || token!.isEmpty) return;
+
+    final local = await _getLocalGoals();
+    final pending = local.where((g) => !_isServerGoalId(g['id'])).toList();
+    if (pending.isEmpty) return;
+
+    _syncingGoals = true;
+    try {
+      for (final goal in pending) {
+        final tempId = _goalIdString(goal['id']);
+        final payload = <String, dynamic>{
+          'title': goal['title'],
+          'target_amount': goal['target_amount'],
+          if (goal['icon'] != null) 'icon': goal['icon'],
+          if (goal['deadline'] != null) 'deadline': goal['deadline'],
+          if (goal['initial_deposit'] != null)
+            'initial_deposit': goal['initial_deposit'],
+        };
+
+        try {
+          final response = await http
+              .post(
+                Uri.parse('$baseUrl/goals'),
+                headers: headers,
+                body: json.encode(payload),
+              )
+              .timeout(_apiTimeout);
+
+          if (response.statusCode == 201) {
+            final body = json.decode(response.body);
+            final raw = body['data'];
+            if (raw is Map) {
+              final serverGoal = Map<String, dynamic>.from(raw);
+              for (final key in ['title', 'target_amount', 'icon', 'deadline']) {
+                serverGoal[key] ??= goal[key];
+              }
+
+              final list = await _getLocalGoals();
+              list.removeWhere((g) => _goalIdString(g['id']) == tempId);
+              list.insert(0, serverGoal);
+              await _setLocalGoals(list);
+
+              try {
+                final prefs = await SharedPreferences.getInstance();
+                await prefs.remove(_goalFundsKey(tempId));
+              } catch (_) {}
+            }
+          }
+        } catch (e) {
+          if (kDebugMode) debugPrint('API syncPendingGoals error: $e');
+          break;
+        }
+      }
+    } finally {
+      _syncingGoals = false;
+    }
+  }
+
   static Future<List<Map<String, dynamic>>> fetchGoals() async {
+    await _syncPendingGoals();
     try {
       final response = await http
           .get(Uri.parse('$baseUrl/goals'), headers: headers)
-          .timeout(const Duration(seconds: 2));
+          .timeout(_apiTimeout);
       if (response.statusCode == 200) {
         final Map<String, dynamic> body = json.decode(response.body);
         final List<dynamic> list = body['data'] ?? [];
@@ -760,7 +819,7 @@ class ApiService {
   // ================= USERS (ADMIN) =================
   static Future<List<Map<String, dynamic>>> fetchUsers() async {
     try {
-      final response = await http.get(Uri.parse('$baseUrl/users'), headers: headers);
+      final response = await http.get(Uri.parse('$baseUrl/users'), headers: headers).timeout(_apiTimeout);
       if (response.statusCode == 200) {
         final Map<String, dynamic> body = json.decode(response.body);
         final List<dynamic> list = body['data'] ?? [];
@@ -775,7 +834,7 @@ class ApiService {
   // ================= INCOME SOURCES =================
   static Future<List<Map<String, dynamic>>> fetchIncomeSources() async {
     try {
-      final response = await http.get(Uri.parse('$baseUrl/income-sources'), headers: headers);
+      final response = await http.get(Uri.parse('$baseUrl/income-sources'), headers: headers).timeout(_apiTimeout);
       if (response.statusCode == 200) {
         final Map<String, dynamic> body = json.decode(response.body);
         final List<dynamic> list = body['data'];
@@ -793,7 +852,7 @@ class ApiService {
         Uri.parse('$baseUrl/income-sources'),
         headers: headers,
         body: json.encode({'source_name': sourceName}),
-      );
+      ).timeout(_apiTimeout);
       return response.statusCode == 201;
     } catch (e) {
       if (kDebugMode) debugPrint('API Error addIncomeSource: $e');
@@ -804,7 +863,7 @@ class ApiService {
   // ================= AI INSIGHTS =================
   static Future<List<Map<String, dynamic>>> fetchAiInsights() async {
     try {
-      final response = await http.get(Uri.parse('$baseUrl/insights'), headers: headers);
+      final response = await http.get(Uri.parse('$baseUrl/insights'), headers: headers).timeout(_apiTimeout);
       if (response.statusCode == 200) {
         final Map<String, dynamic> body = json.decode(response.body);
         final List<dynamic> list = body['data'];
@@ -819,7 +878,7 @@ class ApiService {
   // ================= REPORTS =================
   static Future<List<Map<String, dynamic>>> fetchReports() async {
     try {
-      final response = await http.get(Uri.parse('$baseUrl/reports'), headers: headers);
+      final response = await http.get(Uri.parse('$baseUrl/reports'), headers: headers).timeout(_apiTimeout);
       if (response.statusCode == 200) {
         final Map<String, dynamic> body = json.decode(response.body);
         final List<dynamic> list = body['data'];
@@ -834,7 +893,7 @@ class ApiService {
   // ================= SETTINGS =================
   static Future<Map<String, dynamic>> fetchUserSettings() async {
     try {
-      final response = await http.get(Uri.parse('$baseUrl/settings'), headers: headers);
+      final response = await http.get(Uri.parse('$baseUrl/settings'), headers: headers).timeout(_apiTimeout);
       if (response.statusCode == 200) {
         final Map<String, dynamic> body = json.decode(response.body);
         return body['data'] ?? {};
@@ -856,7 +915,7 @@ class ApiService {
         Uri.parse('$baseUrl/settings'),
         headers: headers,
         body: json.encode(payload),
-      );
+      ).timeout(_apiTimeout);
       return response.statusCode == 200;
     } catch (e) {
       if (kDebugMode) debugPrint('API Error updateUserSettings: $e');
@@ -867,7 +926,7 @@ class ApiService {
   // ================= WALLETS =================
   static Future<Map<String, dynamic>> fetchWallets() async {
     try {
-      final response = await http.get(Uri.parse('$baseUrl/wallets'), headers: headers);
+      final response = await http.get(Uri.parse('$baseUrl/wallets'), headers: headers).timeout(_apiTimeout);
       if (response.statusCode == 401) lastAuthFailed = true;
       if (response.statusCode == 200) {
         return json.decode(response.body);
@@ -895,7 +954,7 @@ class ApiService {
           'note': note ?? (type == 'add' ? 'Penyesuaian Tambah Saldo' : 'Penyesuaian Kurangi Saldo'),
           if (categoryId != null) 'category_id': categoryId,
         }),
-      );
+      ).timeout(_apiTimeout);
       if (response.statusCode == 200) {
         return json.decode(response.body);
       } else {
@@ -917,7 +976,7 @@ class ApiService {
           'amount': amount,
           'wallet_name': 'Dompet Utama',
         }),
-      );
+      ).timeout(_apiTimeout);
       if (response.statusCode == 200) {
         return json.decode(response.body);
       }
@@ -983,9 +1042,13 @@ class ApiService {
           .timeout(const Duration(seconds: 4));
 
       final body = json.decode(response.body);
+      final success = response.statusCode == 200 && body['success'] != false;
       return {
-        'success': response.statusCode == 200,
-        'message': body['message'] ?? 'Kode pemulihan telah dikirim.',
+        'success': success,
+        'message': body['message'] ??
+            (success
+                ? 'Kode pemulihan telah dikirim.'
+                : 'Gagal mengirim kode pemulihan.'),
       };
     } catch (e) {
       if (kDebugMode) debugPrint('API Error sendForgotPasswordOtp: $e');

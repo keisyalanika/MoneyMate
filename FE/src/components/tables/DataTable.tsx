@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   flexRender,
   getCoreRowModel,
@@ -33,7 +33,7 @@ import { useTableStore } from "@/stores/tableStore";
 
 interface DataTableProps<T> {
   id: string;
-  columns: ColumnDef<T, any>[];
+  columns: ColumnDef<T>[];
   data: T[];
   isLoading?: boolean;
   searchPlaceholder?: string;
@@ -81,10 +81,20 @@ export function DataTable<T>({
     getPaginationRowModel: getPaginationRowModel(),
   });
 
+  const pageCount = table.getPageCount();
+
+  useEffect(() => {
+    const maxIndex = Math.max(0, pageCount - 1);
+    if (pageIndex > maxIndex) {
+      setPageIndex(id, maxIndex);
+    }
+  }, [id, pageIndex, pageCount, setPageIndex]);
+
+  const safePageIndex = Math.min(pageIndex, Math.max(0, pageCount - 1));
   const rows = table.getRowModel().rows;
   const filteredCount = table.getFilteredRowModel().rows.length;
-  const from = filteredCount === 0 ? 0 : pageIndex * pageSize + 1;
-  const to = Math.min(filteredCount, (pageIndex + 1) * pageSize);
+  const from = filteredCount === 0 ? 0 : safePageIndex * pageSize + 1;
+  const to = Math.min(filteredCount, (safePageIndex + 1) * pageSize);
   const canPrev = table.getCanPreviousPage();
   const canNext = table.getCanNextPage();
 
@@ -189,7 +199,7 @@ export function DataTable<T>({
             <ChevronLeft />
           </Button>
           <span className="flex size-8 items-center justify-center rounded-lg bg-brand text-[11px] font-bold text-[#FFF7F2]">
-            {pageIndex + 1}
+            {safePageIndex + 1}
           </span>
           <span className="px-1 text-[11px] text-subtle">/ {Math.max(table.getPageCount(), 1)}</span>
           <Button

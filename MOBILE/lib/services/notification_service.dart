@@ -180,8 +180,14 @@ class NotificationService {
         icon: '@mipmap/ic_launcher',
       );
 
-  NotificationDetails get _details =>
-      NotificationDetails(android: _androidDefault);
+  NotificationDetails get _details => NotificationDetails(
+        android: _androidDefault,
+        iOS: const DarwinNotificationDetails(
+          presentAlert: true,
+          presentBadge: true,
+          presentSound: true,
+        ),
+      );
 
   /// Notifikasi instan setelah transaksi berhasil disimpan
   Future<void> showTransaksiTersimpan({
@@ -234,17 +240,32 @@ class NotificationService {
       scheduled = scheduled.add(const Duration(days: 1));
     }
 
-    await _plugin.zonedSchedule(
-      _idPengingatHarian,
-      '📊 Jangan Lupa Catat Keuangan!',
-      'Yuk catat transaksi hari ini di MoneyMate 💪',
-      scheduled,
-      _details,
-      uiLocalNotificationDateInterpretation:
-          UILocalNotificationDateInterpretation.absoluteTime,
-      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-      matchDateTimeComponents: DateTimeComponents.time,
-    );
+    Future<void> scheduleWith(AndroidScheduleMode mode) {
+      return _plugin.zonedSchedule(
+        _idPengingatHarian,
+        '📊 Jangan Lupa Catat Keuangan!',
+        'Yuk catat transaksi hari ini di MoneyMate 💪',
+        scheduled,
+        _details,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
+        androidScheduleMode: mode,
+        matchDateTimeComponents: DateTimeComponents.time,
+      );
+    }
+
+    try {
+      await scheduleWith(AndroidScheduleMode.exactAllowWhileIdle);
+    } catch (e) {
+      // Android 12+ bisa menolak exact alarm bila izin belum diberikan.
+      // Minta izin lalu fallback ke jadwal inexact agar tidak error.
+      debugPrint('[Notification] Exact alarm gagal, fallback inexact: $e');
+      await _plugin
+          .resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin>()
+          ?.requestExactAlarmsPermission();
+      await scheduleWith(AndroidScheduleMode.inexactAllowWhileIdle);
+    }
   }
 
   /// Batalkan semua notifikasi terjadwal
