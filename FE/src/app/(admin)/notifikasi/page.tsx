@@ -36,7 +36,7 @@ import { notificationSchema, type NotificationInput } from "@/lib/validators";
 import { useTableStore } from "@/stores/tableStore";
 import type { AdminNotification } from "@/types";
 
-const columns: ColumnDef<AdminNotification, any>[] = [
+const columns: ColumnDef<AdminNotification>[] = [
   {
     accessorKey: "title",
     header: "Judul",

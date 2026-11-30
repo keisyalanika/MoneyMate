@@ -27,6 +27,7 @@ class _GoalsScreenState extends State<GoalsScreen> {
   }
 
   Future<void> _loadGoals() async {
+    if (!mounted) return;
     setState(() => _isLoading = true);
     final data = await ApiService.fetchGoals();
     final drafts = await DraftGoalService.getDraftGoals();

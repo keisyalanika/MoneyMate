@@ -98,10 +98,11 @@ class _KelolaCategoryScreenState extends State<KelolaCategoryScreen> {
     final categories = await ApiService.fetchCategories(type: 'expense');
     final now = DateTime.now();
     final transactions = await ApiService.fetchTransactions(
-      startDate: DateTime(now.year, now.month, 1),
-      endDate: DateTime(now.year, now.month + 1, 0),
-      limit: 500,
-    );
+          startDate: DateTime(now.year, now.month, 1),
+          endDate: DateTime(now.year, now.month + 1, 0),
+          limit: 500,
+        ) ??
+        [];
 
     final counts = <String, int>{};
     final totals = <String, double>{};

@@ -31,11 +31,12 @@ const actions = [
   "LOGIN",
 ];
 
-const columns: ColumnDef<AuditLog, any>[] = [
+const columns: ColumnDef<AuditLog>[] = [
   {
-    accessorKey: "time",
+    id: "time",
+    accessorFn: (row) => row.timeRaw,
     header: "Waktu",
-    cell: ({ getValue }) => <span className="text-subtle">{getValue<string>()}</span>,
+    cell: ({ row }) => <span className="text-subtle">{row.original.time}</span>,
   },
   {
     accessorKey: "admin",
@@ -78,7 +79,7 @@ export default function LogsPage() {
     const rows = data.map((log) => [log.time, log.admin, log.action, log.target, log.description]);
     const csv = [header, ...rows]
       .map((row) => row.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(","))
-      .join("\\n");
+      .join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");

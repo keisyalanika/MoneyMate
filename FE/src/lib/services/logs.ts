@@ -25,6 +25,7 @@ function toAuditLog(log: BackendAuditLog): AuditLog {
   return {
     id: log.id,
     time,
+    timeRaw: log.created_at ?? "",
     admin: log.admin_name || "Admin",
     action: log.action,
     target: log.target_table

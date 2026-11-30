@@ -16,10 +16,18 @@ export async function GET() {
       cache: "no-store",
     });
 
-    if (!response.ok) {
+    if (response.status === 401 || response.status === 403) {
       const res = NextResponse.json({ message: "Sesi kedaluwarsa." }, { status: 401 });
       res.cookies.set(TOKEN_COOKIE, "", { path: "/", maxAge: 0 });
       return res;
+    }
+
+    if (!response.ok) {
+      // Gangguan sementara di backend tidak boleh menghapus sesi pengguna.
+      return NextResponse.json(
+        { message: "Backend sedang bermasalah. Coba lagi sebentar." },
+        { status: 503 }
+      );
     }
 
     const body = await response.json();

@@ -9,14 +9,17 @@ import 'package:shared_preferences/shared_preferences.dart';
 class PreferencesService {
   static PreferencesService? _instance;
   static SharedPreferences? _prefs;
+  static Future<PreferencesService>? _instanceFuture;
 
   PreferencesService._();
 
-  static Future<PreferencesService> getInstance() async {
-    if (_instance == null) {
-      _instance = PreferencesService._();
-      _prefs = await SharedPreferences.getInstance();
-    }
+  static Future<PreferencesService> getInstance() {
+    return _instanceFuture ??= _initialize();
+  }
+
+  static Future<PreferencesService> _initialize() async {
+    _prefs = await SharedPreferences.getInstance();
+    _instance = PreferencesService._();
     return _instance!;
   }
 

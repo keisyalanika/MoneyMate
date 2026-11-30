@@ -29,7 +29,7 @@ import { formatNumber, initialOf } from "@/lib/format";
 import type { AdminUser } from "@/types";
 
 export default function DashboardPage() {
-  const { data, isLoading } = useDashboard();
+  const { data, isLoading, isError } = useDashboard();
 
   const stats = data?.stats;
   const distribution = data?.distribution ?? [];
@@ -77,7 +77,7 @@ export default function DashboardPage() {
             <StatCard
               label="Pengguna Aktif"
               value={formatNumber(stats.active)}
-              note={`${Math.round((stats.active / stats.total) * 100)}% dari total pengguna`}
+              note={`${stats.total > 0 ? Math.round((stats.active / stats.total) * 100) : 0}% dari total pengguna`}
               icon={UserCheck}
               tone="success"
             />
@@ -121,6 +121,10 @@ export default function DashboardPage() {
                   ))}
                 </div>
               </div>
+            ) : isError ? (
+              <p className="flex h-[168px] items-center justify-center text-center text-[11px] text-subtle">
+                Gagal memuat persebaran kategori. Coba muat ulang halaman.
+              </p>
             ) : (
               <DonutChart data={distribution} />
             )}
@@ -143,6 +147,10 @@ export default function DashboardPage() {
 
             {isLoading ? (
               <div className="h-[150px] w-full animate-pulse rounded-xl bg-field" />
+            ) : isError ? (
+              <p className="flex h-[150px] items-center justify-center text-center text-[11px] text-subtle">
+                Gagal memuat pertumbuhan pengguna. Coba muat ulang halaman.
+              </p>
             ) : (
               <div className="flex flex-col gap-2">
                 <LineChart data={growth} />

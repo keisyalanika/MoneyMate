@@ -26,6 +26,7 @@ class OfflineFirstService {
   Future<void> syncTransactions() async {
     try {
       final apiTransactions = await ApiService.fetchTransactions();
+      if (apiTransactions == null) return;
       final now = DateTime.now().millisecondsSinceEpoch;
 
       // Hapus sisa data demo lama agar tidak muncul lagi di cache.
@@ -103,7 +104,7 @@ class OfflineFirstService {
   Future<void> syncSummary() async {
     try {
       final summary = await ApiService.fetchSummary();
-      if (!ApiService.lastSummaryOk) return;
+      if (summary == null) return;
       await _prefs.saveSaldoSnapshot((summary['totalBalance'] ?? 0).toDouble());
       await _prefs.saveIncomeSnapshot((summary['totalIncome'] ?? 0).toDouble());
       await _prefs.saveExpenseSnapshot((summary['totalExpense'] ?? 0).toDouble());

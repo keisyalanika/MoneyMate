@@ -4,6 +4,7 @@ import { nullable, toFlag } from './MapperHelpers';
 export interface UserRow {
   id: number;
   name: string;
+  nickname: string | null;
   email: string;
   phone: string | null;
   password: string;
@@ -21,6 +22,7 @@ export interface UserWithPassword extends User {
 export const toUser = (row: UserRow): User => ({
   id: row.id,
   name: row.name,
+  nickname: nullable(row.nickname),
   email: row.email,
   phone: nullable(row.phone),
   avatar_url: nullable(row.avatarUrl),

@@ -4,6 +4,7 @@ import '../screens/transaction_screen.dart';
 import '../screens/laporan_screen.dart';
 import '../screens/profile_screen.dart';
 import '../screens/add_transaction_screen.dart';
+import '../state/app_notifiers.dart';
 
 class MainNavigationWrapper extends StatefulWidget {
   const MainNavigationWrapper({super.key});
@@ -28,6 +29,7 @@ class _MainNavigationWrapperState extends State<MainNavigationWrapper> {
       context,
       MaterialPageRoute(builder: (context) => const AddTransactionScreen()),
     );
+    if (!mounted) return;
     if (result != null) {
       if (result is Map<String, dynamic>) {
         newTransactionNotifier.value = result;

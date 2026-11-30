@@ -7,6 +7,7 @@ export interface AdminUser {
   email: string;
   phone: string;
   joinedAt: string;
+  joinedAtRaw: string;
   status: UserStatus;
 }
 
@@ -34,6 +35,7 @@ export interface AdminNotification {
 export interface AuditLog {
   id: number;
   time: string;
+  timeRaw: string;
   admin: string;
   action: string;
   target: string;

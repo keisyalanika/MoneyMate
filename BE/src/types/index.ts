@@ -16,6 +16,7 @@ export type LangType = 'id' | 'en';
 export interface User {
   id: number;
   name: string;
+  nickname?: string;
   email: string;
   phone?: string;
   password?: string;        // excluded on responses

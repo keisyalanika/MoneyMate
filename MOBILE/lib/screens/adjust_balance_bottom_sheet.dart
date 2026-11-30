@@ -919,7 +919,7 @@ class _AdjustBalanceBottomSheetState extends State<AdjustBalanceBottomSheet> {
                         final messenger = ScaffoldMessenger.of(context);
                         final navigator = Navigator.of(context);
                         final authProvider = Provider.of<AuthProvider>(context, listen: false);
-                        await authProvider.adjustBalance(
+                        final result = await authProvider.adjustBalance(
                           isAdd: _isAdd,
                           amount: _selectedAmount.toDouble(),
                           categoryId: int.tryParse(_selectedCategoryId ?? ''),
@@ -928,20 +928,32 @@ class _AdjustBalanceBottomSheetState extends State<AdjustBalanceBottomSheet> {
                         if (!mounted) return;
                         setState(() => _isLoading = false);
 
-                        navigator.pop(true);
-
-                        messenger.showSnackBar(
-                          SnackBar(
-                            backgroundColor:
-                                _isAdd ? const Color(0xFF00A86B) : const Color(0xFF5E2B16),
-                            content: Text(
-                              _isAdd
-                                  ? '✅ Saldo berhasil bertambah Rp ${_formatCurrency(_selectedAmount)}'
-                                  : '✅ Saldo berhasil berkurang Rp ${_formatCurrency(_selectedAmount)}',
-                              style: const TextStyle(fontWeight: FontWeight.bold),
+                        if (result['success'] == true) {
+                          navigator.pop(true);
+                          messenger.showSnackBar(
+                            SnackBar(
+                              backgroundColor:
+                                  _isAdd ? const Color(0xFF00A86B) : const Color(0xFF5E2B16),
+                              content: Text(
+                                _isAdd
+                                    ? '✅ Saldo berhasil bertambah Rp ${_formatCurrency(_selectedAmount)}'
+                                    : '✅ Saldo berhasil berkurang Rp ${_formatCurrency(_selectedAmount)}',
+                                style: const TextStyle(fontWeight: FontWeight.bold),
+                              ),
                             ),
-                          ),
-                        );
+                          );
+                        } else {
+                          messenger.showSnackBar(
+                            SnackBar(
+                              backgroundColor: const Color(0xFFE53935),
+                              content: Text(
+                                result['message']?.toString() ??
+                                    'Gagal memperbarui saldo. Coba lagi.',
+                                style: const TextStyle(fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                          );
+                        }
                       },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,

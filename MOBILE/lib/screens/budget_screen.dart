@@ -49,12 +49,15 @@ class _BudgetScreenState extends State<BudgetScreen> {
     );
     if (!mounted) return;
     if (budgets == null) {
-      setState(() {
-        _categories = [];
-        _expenseCategories = [];
-        _monthIncome = 0;
-        _isLoading = false;
-      });
+      // Pertahankan data terakhir yang sudah tampil; jangan kosongkan hanya
+      // karena gangguan jaringan sesaat.
+      setState(() => _isLoading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Gagal memuat anggaran. Periksa koneksi lalu coba lagi.'),
+          backgroundColor: Color(0xFFE53935),
+        ),
+      );
       return;
     }
 
@@ -62,10 +65,11 @@ class _BudgetScreenState extends State<BudgetScreen> {
     final start = DateTime(_currentDate.year, _currentDate.month, 1);
     final end = DateTime(_currentDate.year, _currentDate.month + 1, 0);
     final transactions = await ApiService.fetchTransactions(
-      startDate: start,
-      endDate: end,
-      limit: 1000,
-    );
+          startDate: start,
+          endDate: end,
+          limit: 1000,
+        ) ??
+        [];
 
     if (!mounted) return;
 

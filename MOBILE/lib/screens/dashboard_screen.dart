@@ -42,8 +42,13 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
       _checkAdminNotifications();
       _checkGoalReminder();
     });
+    _startNotificationTimer();
+  }
+
+  void _startNotificationTimer() {
+    _notificationTimer?.cancel();
     _notificationTimer = Timer.periodic(
-      const Duration(seconds: 10),
+      const Duration(seconds: 60),
       (_) {
         _checkAdminNotifications();
         _checkGoalReminder();
@@ -63,6 +68,10 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
     if (state == AppLifecycleState.resumed) {
       _checkAdminNotifications();
       _checkGoalReminder();
+      _startNotificationTimer();
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive) {
+      _notificationTimer?.cancel();
     }
   }
 

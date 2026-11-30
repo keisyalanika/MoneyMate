@@ -6,6 +6,8 @@ import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../navigation/navigator_key.dart';
+import '../state/app_notifiers.dart';
 import 'api_service.dart';
 import 'database_service.dart';
 import 'notification_service.dart';
@@ -98,15 +100,16 @@ class AuthProvider with ChangeNotifier {
 
   /// Hapus data milik akun sebelumnya (goal lokal, draf, cache, snapshot)
   /// agar akun baru selalu mulai dari kondisi kosong.
-  Future<void> _clearAccountScopedData() async {
+  Future<void> _clearAccountScopedData({String? accountKey}) async {
     try {
       final rawPrefs = await SharedPreferences.getInstance();
-      await rawPrefs.remove('moneymate_goals_storage');
-      await rawPrefs.remove('moneymate_draft_goals');
+      final scopeKey = (accountKey ?? ApiService.accountStorageKey).trim();
+      await rawPrefs.remove('moneymate_goals_storage_$scopeKey');
+      await rawPrefs.remove('moneymate_draft_goals_$scopeKey');
+      final goalFundPrefix = 'moneymate_goal_funds_${scopeKey}_';
       final goalFundKeys = rawPrefs
           .getKeys()
-          .where((key) =>
-              key.startsWith('moneymate_goal_funds_') && !key.contains('@'))
+          .where((key) => key.startsWith(goalFundPrefix))
           .toList();
       for (final key in goalFundKeys) {
         await rawPrefs.remove(key);
@@ -380,6 +383,9 @@ class AuthProvider with ChangeNotifier {
     if (data['name'] != null && data['name'].toString().isNotEmpty) {
       _userName = data['name'].toString();
     }
+    if (data['nickname'] != null && data['nickname'].toString().isNotEmpty) {
+      _userNickname = data['nickname'].toString();
+    }
     if (data['email'] != null && data['email'].toString().isNotEmpty) {
       _userEmail = data['email'].toString();
     }
@@ -428,6 +434,7 @@ class AuthProvider with ChangeNotifier {
     try {
       await ApiService.updateProfile({
         'name': _userName,
+        'nickname': _userNickname,
         'phone': _userPhone,
       });
     } catch (e) {
@@ -451,12 +458,18 @@ class AuthProvider with ChangeNotifier {
   }
 
   Future<void> logout() async {
+    final wasLoggedIn = _isLoggedIn;
+    final previousAccountKey = ApiService.accountStorageKey;
+
     // Lepas token perangkat dari backend sebelum sesi dihapus.
     try {
       await NotificationService.instance.unregisterDeviceFromBackend();
     } catch (e) {
       debugPrint('[AuthProvider] unregisterDevice error: $e');
     }
+
+    // Jangan biarkan transaksi akun sebelumnya tampil di akun berikutnya.
+    newTransactionNotifier.value = null;
 
     _isLoggedIn = false;
     _userName = 'Guest';
@@ -479,9 +492,16 @@ class AuthProvider with ChangeNotifier {
       await secure.deleteUserId();
     } catch (_) {}
 
-    await _clearAccountScopedData();
+    await _clearAccountScopedData(accountKey: previousAccountKey);
 
     notifyListeners();
+
+    // Arahkan kembali ke halaman login agar tidak tertinggal di dashboard
+    // dengan sesi yang sudah tidak valid.
+    if (wasLoggedIn) {
+      appNavigatorKey.currentState
+          ?.pushNamedAndRemoveUntil('/login', (route) => false);
+    }
   }
 
   // ================= SALDO & WALLET INTEGRATION =================
@@ -670,7 +690,7 @@ class AuthProvider with ChangeNotifier {
     notifyListeners();
     try {
       final list = await ApiService.fetchTransactions();
-      if (ApiService.lastTransactionsOk) {
+      if (list != null) {
         _transactions = list.map((tx) => {
           'id': tx.id,
           'title': tx.title,

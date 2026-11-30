@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   Bell,
   History,
@@ -14,6 +15,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BrandLogo } from "./BrandLogo";
+import { useAuthStore } from "@/stores/authStore";
 import { useUIStore } from "@/stores/uiStore";
 
 const NAV = [
@@ -30,10 +32,18 @@ export function Sidebar() {
   const router = useRouter();
   const open = useUIStore((state) => state.sidebarOpen);
   const setOpen = useUIStore((state) => state.setSidebarOpen);
+  const queryClient = useQueryClient();
+  const clearAuth = useAuthStore((state) => state.clear);
 
   const logout = async () => {
-    await fetch("/api/auth/logout", { method: "POST" });
-    router.replace("/login");
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } finally {
+      clearAuth();
+      queryClient.clear();
+      router.replace("/login");
+      router.refresh();
+    }
   };
 
   return (

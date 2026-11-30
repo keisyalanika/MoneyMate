@@ -79,7 +79,7 @@ export class AuthController {
     return AppBaseResponse.raw(res, {
       id: user.id,
       name: user.name,
-      nickname: user.name ? user.name.split(' ')[0] : '',
+      nickname: user.nickname || (user.name ? user.name.split(' ')[0] : ''),
       email: user.email,
       phone: user.phone || '',
       avatar_url: user.avatar_url || '',
@@ -90,7 +90,7 @@ export class AuthController {
 
   // ---- REGISTER ----
   register = asyncHandler(async (req: Request, res: Response) => {
-    const { name, email, password, phone } = req.body;
+    const { name, nickname, email, password, phone } = req.body;
     if (!name || !email || !password) {
       throw AppError.badRequest('Name, email, and password are required', 'VALIDATION_ERROR');
     }
@@ -100,12 +100,12 @@ export class AuthController {
       throw AppError.conflict('Email already registered', 'DUPLICATE_ENTRY');
     }
 
-    const user = await this.users.createUser({ name, email, password, phone });
+    const user = await this.users.createUser({ name, nickname, email, password, phone });
     return AppBaseResponse.raw(
       res,
       {
         ...user,
-        nickname: user.name ? user.name.split(' ')[0] : '',
+        nickname: user.nickname || (user.name ? user.name.split(' ')[0] : ''),
         token: generateToken(String(user.id), user.role),
       },
       201
@@ -200,7 +200,7 @@ export class AuthController {
     return AppBaseResponse.raw(res, {
       id: user.id,
       name: user.name,
-      nickname: user.name ? user.name.split(' ')[0] : '',
+      nickname: user.nickname || (user.name ? user.name.split(' ')[0] : ''),
       email: user.email,
       phone: user.phone || '',
       avatar_url: user.avatar_url || '',

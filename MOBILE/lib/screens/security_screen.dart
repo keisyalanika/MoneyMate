@@ -25,11 +25,13 @@ class _SecurityScreenState extends State<SecurityScreen> {
   Future<void> _loadSecurityPreferences() async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      if (!mounted) return;
       setState(() {
         _loginAlertEnabled = prefs.getBool('security_login_alert') ?? true;
         _isLoading = false;
       });
     } catch (_) {
+      if (!mounted) return;
       setState(() => _isLoading = false);
     }
   }
@@ -37,6 +39,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
   Future<void> _updateBoolPref(String key, bool value, Function(bool) updateState) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(key, value);
+    if (!mounted) return;
     setState(() => updateState(value));
   }
 

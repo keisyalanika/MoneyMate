@@ -32,6 +32,7 @@ export class UserRepository extends BaseRepository implements IUserRepository {
     const user = await this.db.user.create({
       data: {
         name: data.name,
+        nickname: data.nickname ?? null,
         email: data.email,
         password: data.passwordHash,
         phone: data.phone ?? null,
@@ -44,6 +45,7 @@ export class UserRepository extends BaseRepository implements IUserRepository {
   async update(id: number, data: UpdateUserData): Promise<User | null> {
     const payload: Prisma.UserUpdateInput = {};
     if (data.name !== undefined) payload.name = data.name;
+    if (data.nickname !== undefined) payload.nickname = data.nickname;
     if (data.phone !== undefined) payload.phone = data.phone;
     if (data.avatar_url !== undefined) payload.avatarUrl = data.avatar_url;
 

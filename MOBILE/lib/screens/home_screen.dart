@@ -27,8 +27,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _loadData() async {
     setState(() => isLoading = true);
-    final summary = await ApiService.fetchSummary();
-    final list = await ApiService.fetchTransactions();
+    final summary = await ApiService.fetchSummary() ?? {};
+    final list = await ApiService.fetchTransactions() ?? [];
     if (!mounted) return;
     setState(() {
       totalBalance = (summary['totalBalance'] ?? 0).toDouble();
