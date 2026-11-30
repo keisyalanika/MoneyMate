@@ -13,6 +13,7 @@ export interface ChatMessageRecord {
   content: string;
   tool_name: string | null;
   tool_payload: unknown;
+  response_json: unknown;
   created_at: Date;
 }
 
@@ -55,7 +56,8 @@ export class AiChatRepository extends BaseRepository {
     role: "user" | "assistant" | "tool",
     content: string,
     toolName?: string,
-    toolPayload?: unknown
+    toolPayload?: unknown,
+    responseJson?: unknown
   ) {
     await this.db.aiMessage.create({
       data: {
@@ -64,6 +66,7 @@ export class AiChatRepository extends BaseRepository {
         content,
         toolName: toolName ?? null,
         toolPayload: toolPayload === undefined ? Prisma.JsonNull : (toolPayload as Prisma.InputJsonValue),
+        responseJson: responseJson === undefined ? Prisma.JsonNull : (responseJson as Prisma.InputJsonValue),
       },
     });
   }
@@ -99,6 +102,7 @@ export class AiChatRepository extends BaseRepository {
       content: row.content,
       tool_name: row.toolName,
       tool_payload: row.toolPayload,
+      response_json: row.responseJson,
       created_at: row.createdAt,
     }));
   }

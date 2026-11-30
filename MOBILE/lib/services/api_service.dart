@@ -1132,6 +1132,45 @@ class ApiService {
     }
   }
 
+  // ================= DEVICE TOKEN (FCM) =================
+  static Future<bool> registerDeviceToken(
+    String token, {
+    String platform = 'android',
+  }) async {
+    if (token.isEmpty) return false;
+    if (ApiService.token == null || ApiService.token!.isEmpty) return false;
+    try {
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/notifications/devices'),
+            headers: headers,
+            body: json.encode({'token': token, 'platform': platform}),
+          )
+          .timeout(const Duration(seconds: 5));
+      return response.statusCode == 200 || response.statusCode == 201;
+    } catch (e) {
+      if (kDebugMode) debugPrint('API Error registerDeviceToken: $e');
+      return false;
+    }
+  }
+
+  static Future<bool> unregisterDeviceToken(String token) async {
+    if (token.isEmpty) return false;
+    try {
+      final response = await http
+          .delete(
+            Uri.parse('$baseUrl/notifications/devices'),
+            headers: headers,
+            body: json.encode({'token': token}),
+          )
+          .timeout(const Duration(seconds: 5));
+      return response.statusCode == 200;
+    } catch (e) {
+      if (kDebugMode) debugPrint('API Error unregisterDeviceToken: $e');
+      return false;
+    }
+  }
+
   // ================= PROFIL PENGGUNA =================
   static Future<Map<String, dynamic>?> fetchProfile() async {
     try {

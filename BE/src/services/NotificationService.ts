@@ -1,4 +1,5 @@
-import { notificationRepository } from '../repositories';
+import { deviceTokenRepository, notificationRepository } from '../repositories';
+import { sendPushToUser, sendPushToUsers } from './FcmService';
 
 export class NotificationService {
   constructor(private readonly notifications = notificationRepository) {}
@@ -7,8 +8,24 @@ export class NotificationService {
     return this.notifications.findByUser(userId);
   }
 
-  createNotification(data: { user_id: number; title: string; message?: string }) {
-    return this.notifications.create(data);
+  async createNotification(data: { user_id: number; title: string; message?: string }) {
+    const created = await this.notifications.create(data);
+
+    void sendPushToUser(data.user_id, {
+      title: data.title,
+      body: data.message,
+      data: { type: 'notification', notification_id: String(created.id) },
+    });
+
+    return created;
+  }
+
+  registerDevice(userId: number, token: string, platform?: string) {
+    return deviceTokenRepository.upsert(userId, token, platform);
+  }
+
+  unregisterDevice(token: string) {
+    return deviceTokenRepository.removeByToken(token);
   }
 
   markAsRead(id: number) {
@@ -36,7 +53,7 @@ export class NotificationService {
   }) {
     const audience = data.audience || 'Semua pengguna';
     const userIds = await this.notifications.findAudienceUsers(audience);
-    return this.notifications.createCampaign({
+    const campaign = await this.notifications.createCampaign({
       admin_id: data.admin_id,
       title: data.title,
       message: data.message ?? null,
@@ -44,6 +61,14 @@ export class NotificationService {
       audience,
       user_ids: userIds,
     });
+
+    void sendPushToUsers(userIds, {
+      title: data.title,
+      body: data.message,
+      data: { type: 'campaign', campaign_id: String(campaign.id) },
+    });
+
+    return campaign;
   }
 
   listCampaigns() {

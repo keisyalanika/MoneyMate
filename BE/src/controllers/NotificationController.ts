@@ -34,6 +34,32 @@ export class NotificationController {
     return AppBaseResponse.created(res, created, 'Notifikasi berhasil dibuat');
   });
 
+  // ---- REGISTER device token (FCM) ----
+  registerDevice = asyncHandler(async (req: AuthRequest, res: Response) => {
+    const { token, platform } = req.body ?? {};
+    if (!token || typeof token !== 'string') {
+      throw AppError.badRequest('token is required', 'VALIDATION_ERROR');
+    }
+
+    const saved = await this.notifications.registerDevice(
+      req.user!.id,
+      token,
+      typeof platform === 'string' ? platform : undefined
+    );
+    return AppBaseResponse.created(res, saved, 'Device token terdaftar');
+  });
+
+  // ---- UNREGISTER device token ----
+  unregisterDevice = asyncHandler(async (req: AuthRequest, res: Response) => {
+    const { token } = req.body ?? {};
+    if (!token || typeof token !== 'string') {
+      throw AppError.badRequest('token is required', 'VALIDATION_ERROR');
+    }
+
+    await this.notifications.unregisterDevice(token);
+    return AppBaseResponse.success(res, null, 'Device token dihapus');
+  });
+
   // ---- MARK as read ----
   markAsRead = asyncHandler(async (req: AuthRequest, res: Response) => {
     await this.notifications.markAsRead(Number(req.params.id));

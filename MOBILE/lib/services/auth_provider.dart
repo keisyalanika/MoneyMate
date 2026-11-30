@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'api_service.dart';
 import 'database_service.dart';
+import 'notification_service.dart';
 import 'preferences_service.dart';
 import 'secure_storage_service.dart';
 
@@ -146,6 +147,16 @@ class AuthProvider with ChangeNotifier {
     }
   }
 
+  /// Inisialisasi FCM (jika perlu) lalu daftarkan token perangkat ke backend.
+  Future<void> _syncPushToken() async {
+    try {
+      await NotificationService.instance.initFcm();
+      await NotificationService.instance.syncTokenToBackend();
+    } catch (e) {
+      debugPrint('[AuthProvider] syncPushToken error: $e');
+    }
+  }
+
   Future<Map<String, dynamic>> register({
     required String name,
     String? nickname,
@@ -222,6 +233,7 @@ class AuthProvider with ChangeNotifier {
         await _clearAccountScopedData();
         ApiService.setActiveAccount(_userEmail);
         await _saveSessionToPrefs();
+        await _syncPushToken();
         await refreshFinance();
         notifyListeners();
         return {'success': true, 'message': 'Login berhasil'};
@@ -304,6 +316,7 @@ class AuthProvider with ChangeNotifier {
           await _clearAccountScopedData();
           ApiService.setActiveAccount(_userEmail);
           await _saveSessionToPrefs();
+          await _syncPushToken();
           await refreshFinance();
           notifyListeners();
 
@@ -438,6 +451,13 @@ class AuthProvider with ChangeNotifier {
   }
 
   Future<void> logout() async {
+    // Lepas token perangkat dari backend sebelum sesi dihapus.
+    try {
+      await NotificationService.instance.unregisterDeviceFromBackend();
+    } catch (e) {
+      debugPrint('[AuthProvider] unregisterDevice error: $e');
+    }
+
     _isLoggedIn = false;
     _userName = 'Guest';
     _userNickname = '';

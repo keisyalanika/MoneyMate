@@ -86,6 +86,7 @@ model User {
   aiActions        AiActionProposal[]
   aiUsageLogs      AiUsageLog[]
   notificationCampaigns NotificationCampaign[]
+  deviceTokens     DeviceToken[]
 
   @@map("users")
 }
@@ -366,6 +367,7 @@ model AiMessage {
   content        String   @db.Text
   toolName       String?  @map("tool_name") @db.VarChar(50)
   toolPayload    Json?    @map("tool_payload")
+  responseJson   Json?    @map("response_json")
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamp(0)
 
   conversation AiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
@@ -402,4 +404,22 @@ model AiUsageLog {
 
   @@index([userId], map: "idx_ai_usage_user")
   @@map("ai_usage_logs")
+}
+
+// ============================================
+// DEVICE TOKENS (Push Notification / FCM)
+// ============================================
+
+model DeviceToken {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  token     String   @unique(map: "uniq_device_token") @db.VarChar(255)
+  platform  String   @default("android") @db.VarChar(20)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamp(0)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamp(0)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId], map: "idx_device_tokens_user")
+  @@map("device_tokens")
 }

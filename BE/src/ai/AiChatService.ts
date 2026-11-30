@@ -2,6 +2,8 @@ import { aiChatRepository, type ProposalRecord } from "../repositories/AiChatRep
 import { isGeminiEnabled, runGemini } from "./GeminiProvider";
 import { WRITE_TOOLS, executeReadTool, executeWriteTool, guessCategoryName } from "./tools";
 import { AppError } from "../errors/AppError";
+import { validatePromptSecurity, anonymizePromptData } from "./security";
+import { parseAiResponse, buildAiResponse, type AiResponse } from "./schema";
 import { budgetService, goalService, transactionService } from "../services";
 
 const RATE_LIMIT = 20;
@@ -125,6 +127,18 @@ function describeProposal(proposal: ProposalRecord): string {
   return "Saya siapkan usulan aksi. Konfirmasi dulu ya.";
 }
 
+function proposalAction(proposals: ProposalRecord[]): AiResponse["action"] {
+  switch (proposals[0]?.tool_name) {
+    case "propose_transaction":
+    case "propose_goal":
+    case "propose_goal_fund":
+    case "propose_budget":
+      return proposals[0].tool_name;
+    default:
+      return "none";
+  }
+}
+
 interface ChatInput {
   message: string;
   conversationId?: number;
@@ -137,6 +151,12 @@ export class AiChatService {
     const message = input.message.trim();
     if (!message) throw AppError.badRequest("Pesan tidak boleh kosong.", "VALIDATION_ERROR");
     if (message.length > 1000) throw AppError.badRequest("Pesan terlalu panjang.", "VALIDATION_ERROR");
+
+    // Keamanan: filter prompt injection
+    validatePromptSecurity(message);
+
+    // Anonimisasi data PII sebelum masuk ke LLM
+    const safeMessage = anonymizePromptData(message);
 
     checkRateLimit(userId);
 
@@ -152,13 +172,14 @@ export class AiChatService {
     const proposals: ProposalRecord[] = [];
     let reply = "";
     let model = "mock";
+    let structured: AiResponse | null = null;
 
     if (isGeminiEnabled()) {
       const started = Date.now();
       try {
         const result = await runGemini({
           history: history.map((row) => ({ role: row.role, content: row.content })),
-          message,
+          message: safeMessage,
           onToolCall: async (name, args) => {
             if (WRITE_TOOLS.has(name)) {
               const proposal = await executeWriteTool(name, userId, args);
@@ -172,8 +193,10 @@ export class AiChatService {
             return executeReadTool(name, userId, args);
           },
         });
-        reply = result.text;
         model = result.model;
+        // Validasi OUTPUT SCHEMA AI (JSON) sebelum disimpan.
+        structured = parseAiResponse(result.text);
+        reply = structured.reply;
         await this.repo.logUsage({
           userId,
           model,
@@ -185,17 +208,33 @@ export class AiChatService {
     }
 
     if (!reply) {
-      const fallback = await this.mockReply(userId, message, proposals);
-      reply = fallback;
+      reply = await this.mockReply(userId, message, proposals);
     }
 
     if (!reply && proposals.length > 0) reply = describeProposal(proposals[0]);
 
-    await this.repo.addMessage(conversationId, "assistant", reply);
+    // Pastikan semua pesan asisten tersimpan sebagai JSON tervalidasi.
+    const finalResponse = buildAiResponse({
+      reply,
+      action: structured?.action ?? proposalAction(proposals),
+      confidence: structured?.confidence ?? "medium",
+    });
+
+    await this.repo.addMessage(
+      conversationId,
+      "assistant",
+      finalResponse.reply,
+      undefined,
+      undefined,
+      finalResponse
+    );
 
     return {
       conversation_id: conversationId,
-      reply,
+      reply: finalResponse.reply,
+      action: finalResponse.action,
+      confidence: finalResponse.confidence,
+      structured: finalResponse,
       proposal: proposals[0] ?? null,
       model,
     };
