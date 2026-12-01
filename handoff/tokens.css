@@ -1,0 +1,46 @@
+/*
+ * Sumber: MOBILE/lib/utils/theme.dart (AppColors & AppTheme.lightTheme)
+ * Hanya nilai yang benar-benar ada di tema aplikasi yang dicatat;
+ * token yang tidak didefinisikan di tema ditandai "tidak ditemukan".
+ */
+
+:root {
+  /* Colors - AppColors */
+  --color-primary-brown: #592314;
+  --color-accent-orange: #D95B27;
+  --color-background: #FAF6F0;
+  --color-primary: var(--color-primary-brown);
+  --color-secondary: var(--color-accent-orange);
+  --color-card-white: #FFFFFF;
+  --color-input-bg: #FAF8F5;
+  --color-input-border: #EFE8E0;
+  --color-insight-bg: #FFF7F2;
+  --color-insight-border: #FDE3D3;
+  --color-green-accent: #27AE60;
+  --color-green-bg: #E8F5E9;
+  --color-text-dark: #221F1F;
+  --color-text-muted: #8C837B;
+  --color-error-bg: #FFEAEA;
+  --color-error-text: #D32F2F;
+  --color-success-text: #388E3C;
+  --color-icon-bg: #F3E5DF;
+
+  /* Colors - AppTheme.lightTheme */
+  --theme-scaffold-background-color: var(--color-background);
+  --theme-color-scheme-seed: var(--color-primary-brown);
+  --theme-color-scheme-primary: var(--color-primary-brown);
+  --theme-color-scheme-secondary: var(--color-accent-orange);
+
+  /* Typography - AppTheme.lightTheme (GoogleFonts.plusJakartaSansTextTheme()) */
+  --font-family-base: "Plus Jakarta Sans", sans-serif;
+  --font-size: "tidak ditemukan";
+  --font-weight: "tidak ditemukan";
+  --line-height: "tidak ditemukan";
+  --letter-spacing: "tidak ditemukan";
+
+  /* Spacing (MOBILE/lib/utils/theme.dart) */
+  --spacing: "tidak ditemukan";
+
+  /* Radius (MOBILE/lib/utils/theme.dart) */
+  --radius: "tidak ditemukan";
+}
