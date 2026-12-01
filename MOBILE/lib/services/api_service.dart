@@ -211,6 +211,20 @@ class ApiService {
     }
   }
 
+  static Future<bool> deleteTransaction(int id) async {
+    try {
+      final response = await http
+          .delete(Uri.parse('$baseUrl/transactions/$id'), headers: headers)
+          .timeout(_apiTimeout);
+      return response.statusCode == 200 || response.statusCode == 204;
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint('API Error deleteTransaction: $e');
+      }
+      return false;
+    }
+  }
+
   static Future<List<CategoryModel>> fetchCategories({String? type}) async {
     try {
       final uri = Uri.parse('$baseUrl/categories').replace(

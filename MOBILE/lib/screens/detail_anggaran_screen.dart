@@ -385,6 +385,7 @@ class _DetailAnggaranScreenState extends State<DetailAnggaranScreen> {
                             shape: BoxShape.circle,
                           ),
                           child: IconButton(
+                            tooltip: 'Hapus anggaran',
                             icon: const Icon(Icons.delete_outline_rounded, color: Color(0xFF8C827A), size: 20),
                             onPressed: () {
                               Navigator.pop(ctx);
@@ -928,8 +929,8 @@ class _DetailAnggaranScreenState extends State<DetailAnggaranScreen> {
               child: Row(
                 children: [
                   Container(
-                    width: 40,
-                    height: 40,
+                    width: 44,
+                    height: 44,
                     decoration: BoxDecoration(
                       color: Colors.white,
                       shape: BoxShape.circle,
@@ -942,6 +943,7 @@ class _DetailAnggaranScreenState extends State<DetailAnggaranScreen> {
                       ],
                     ),
                     child: IconButton(
+                      tooltip: 'Kembali',
                       padding: EdgeInsets.zero,
                       icon: const Icon(Icons.chevron_left_rounded, size: 24, color: Color(0xFF2E150D)),
                       onPressed: () => Navigator.pop(context),
@@ -959,8 +961,8 @@ class _DetailAnggaranScreenState extends State<DetailAnggaranScreen> {
                     ),
                   ),
                   Container(
-                    width: 40,
-                    height: 40,
+                    width: 44,
+                    height: 44,
                     decoration: BoxDecoration(
                       color: Colors.white,
                       shape: BoxShape.circle,
@@ -974,6 +976,7 @@ class _DetailAnggaranScreenState extends State<DetailAnggaranScreen> {
                     ),
                     child: PopupMenuButton<String>(
                       padding: EdgeInsets.zero,
+                      tooltip: 'Opsi lainnya',
                       icon: const Icon(Icons.more_vert_rounded, size: 20, color: Color(0xFF2E150D)),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                       onSelected: (val) {

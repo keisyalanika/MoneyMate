@@ -7,6 +7,7 @@ import '../utils/budget_icons.dart';
 import '../utils/currency_formatter.dart';
 import '../utils/finance_analytics.dart';
 import '../utils/theme.dart';
+import '../widgets/accessible_touch.dart';
 
 class LaporanScreen extends StatefulWidget {
   const LaporanScreen({super.key});
@@ -125,7 +126,8 @@ class _LaporanScreenState extends State<LaporanScreen> {
                 Row(
                   children: [
                     if (Navigator.canPop(context)) ...[
-                      GestureDetector(
+                      MinTapTarget(
+                        tooltip: 'Kembali',
                         onTap: () => Navigator.pop(context),
                         child: const Icon(Icons.arrow_back, color: AppColors.textDark),
                       ),
@@ -199,6 +201,8 @@ class _LaporanScreenState extends State<LaporanScreen> {
     return GestureDetector(
       onTap: onTap,
       child: Container(
+        constraints: const BoxConstraints(minHeight: 44),
+        alignment: Alignment.center,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
           color: Colors.white,
@@ -508,6 +512,8 @@ class _LaporanScreenState extends State<LaporanScreen> {
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
+        constraints: const BoxConstraints(minHeight: 44),
+        alignment: Alignment.center,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
           color: selected ? AppColors.primary : const Color(0xFFF5F0EB),

@@ -8,6 +8,7 @@ import '../utils/currency_formatter.dart';
 import 'ai_chat_screen.dart';
 import 'add_goal_screen.dart';
 import 'budget_screen.dart';
+import '../widgets/accessible_touch.dart';
 
 class AiInsightScreen extends StatefulWidget {
   const AiInsightScreen({super.key});
@@ -68,6 +69,7 @@ class _AiInsightScreenState extends State<AiInsightScreen> with SingleTickerProv
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
+          tooltip: 'Kembali',
           icon: const Icon(Icons.arrow_back_ios_new, color: Color(0xFF2C1A14), size: 20),
           onPressed: () => Navigator.pop(context),
         ),
@@ -77,18 +79,21 @@ class _AiInsightScreenState extends State<AiInsightScreen> with SingleTickerProv
         ),
         centerTitle: true,
         actions: [
-          GestureDetector(
-            onTap: () {
-              Navigator.push(context, MaterialPageRoute(builder: (context) => const AiChatScreen()));
-            },
-            child: Container(
-              margin: const EdgeInsets.only(right: 16),
-              padding: const EdgeInsets.all(6),
-              decoration: const BoxDecoration(
-                color: Color(0xFFF0EAE1),
-                shape: BoxShape.circle,
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: MinTapTarget(
+              tooltip: 'Chat AI',
+              onTap: () {
+                Navigator.push(context, MaterialPageRoute(builder: (context) => const AiChatScreen()));
+              },
+              child: Container(
+                padding: const EdgeInsets.all(6),
+                decoration: const BoxDecoration(
+                  color: Color(0xFFF0EAE1),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.smart_toy_outlined, color: Color(0xFF8C381E), size: 20),
               ),
-              child: const Icon(Icons.smart_toy_outlined, color: Color(0xFF8C381E), size: 20),
             ),
           )
         ],
@@ -892,7 +897,7 @@ class _AiInsightScreenState extends State<AiInsightScreen> with SingleTickerProv
           const SizedBox(height: 14),
           SizedBox(
             width: double.infinity,
-            height: 40,
+            height: 44,
             child: OutlinedButton(
               style: OutlinedButton.styleFrom(
                 side: const BorderSide(color: Color(0xFF8C381E)),
@@ -1003,7 +1008,7 @@ class _AiInsightScreenState extends State<AiInsightScreen> with SingleTickerProv
                 children: [
                   Expanded(
                     child: SizedBox(
-                      height: 40,
+                      height: 44,
                       child: ElevatedButton(
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF592314),
@@ -1051,7 +1056,7 @@ class _AiInsightScreenState extends State<AiInsightScreen> with SingleTickerProv
                   ),
                   const SizedBox(width: 8),
                   SizedBox(
-                    height: 40,
+                    height: 44,
                     child: OutlinedButton(
                       style: OutlinedButton.styleFrom(
                         side: const BorderSide(color: Color(0xFF8C381E)),

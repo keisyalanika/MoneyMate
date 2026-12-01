@@ -237,6 +237,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
+          tooltip: 'Kembali',
           icon: Container(
             padding: const EdgeInsets.all(8),
             decoration: const BoxDecoration(

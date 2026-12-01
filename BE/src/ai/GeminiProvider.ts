@@ -3,6 +3,8 @@ import { SYSTEM_PROMPT } from "./prompts";
 import { TOOL_DECLARATIONS } from "./tools";
 
 export const geminiModel = process.env.GEMINI_MODEL ?? "gemini-3.5-flash-lite";
+export const geminiFallbackModel =
+  process.env.GEMINI_FALLBACK_MODEL ?? "gemini-3.1-flash-lite";
 
 export function isGeminiEnabled(): boolean {
   return Boolean(process.env.GEMINI_API_KEY) && process.env.AI_MOCK !== "true";
@@ -11,6 +13,19 @@ export function isGeminiEnabled(): boolean {
 interface HistoryItem {
   role: string;
   content: string;
+}
+
+const MAX_ATTEMPTS = 3;
+
+const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function isRetryable(error: unknown): boolean {
+  const err = error as { status?: number; code?: number; message?: string } | undefined;
+  const status = err?.status ?? err?.code;
+  const message = String(err?.message ?? "");
+  if (status === 429) return true;
+  if (typeof status === "number" && status >= 500) return true;
+  return /high demand|unavailable|overloaded|timeout|econnreset|etimedout/i.test(message);
 }
 
 export async function runGemini(params: {
@@ -41,6 +56,7 @@ INFORMASI KONTEKS:
   contents.push({ role: "user", parts: [{ text: params.message }] });
 
   let text = "";
+  let usedModel = geminiModel;
 
   const withTimeout = <T>(promise: Promise<T>, ms = 20000): Promise<T> =>
     Promise.race([
@@ -50,18 +66,46 @@ INFORMASI KONTEKS:
       ),
     ]);
 
+  const modelCandidates = Array.from(
+    new Set([geminiModel, geminiFallbackModel].filter(Boolean))
+  );
+
+  const generate = async (): Promise<any> => {
+    let lastError: unknown;
+
+    for (const model of modelCandidates) {
+      for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
+        try {
+          const response = await withTimeout(
+            ai.models.generateContent({
+              model,
+              contents,
+              config: {
+                systemInstruction,
+                tools: [{ functionDeclarations: TOOL_DECLARATIONS }],
+                temperature: 0.4,
+                maxOutputTokens: 700,
+                responseMimeType: "application/json",
+              },
+            })
+          );
+          usedModel = model;
+          return response;
+        } catch (error) {
+          lastError = error;
+          if (!isRetryable(error)) break;
+          if (attempt < MAX_ATTEMPTS) {
+            await delay(400 * attempt);
+          }
+        }
+      }
+    }
+
+    throw lastError ?? new Error("Gemini request gagal");
+  };
+
   for (let round = 0; round < 3; round += 1) {
-    const response: any = await withTimeout(ai.models.generateContent({
-      model: geminiModel,
-      contents,
-      config: {
-        systemInstruction,
-        tools: [{ functionDeclarations: TOOL_DECLARATIONS }],
-        temperature: 0.4,
-        maxOutputTokens: 700,
-        responseMimeType: "application/json",
-      },
-    }));
+    const response: any = await generate();
 
     const calls = response.functionCalls ?? [];
 
@@ -86,5 +130,5 @@ INFORMASI KONTEKS:
     contents.push({ role: "user", parts: responses });
   }
 
-  return { text, model: geminiModel };
+  return { text, model: usedModel };
 }

@@ -4,6 +4,7 @@ import '../models/category_model.dart';
 import '../services/api_service.dart';
 import '../utils/theme.dart';
 import '../services/auth_provider.dart';
+import '../widgets/accessible_touch.dart';
 
 class AdjustBalanceBottomSheet extends StatefulWidget {
   final double currentBalance;
@@ -476,7 +477,8 @@ class _AdjustBalanceBottomSheetState extends State<AdjustBalanceBottomSheet> {
                     ],
                   ),
                 ),
-                GestureDetector(
+                MinTapTarget(
+                  tooltip: 'Tutup',
                   onTap: () => Navigator.pop(context),
                   child: Container(
                     padding: const EdgeInsets.all(6),
@@ -581,6 +583,7 @@ class _AdjustBalanceBottomSheetState extends State<AdjustBalanceBottomSheet> {
                             onTap: () => _setType(true),
                             child: AnimatedContainer(
                               duration: const Duration(milliseconds: 200),
+                              constraints: const BoxConstraints(minHeight: 44),
                               padding: const EdgeInsets.symmetric(vertical: 10),
                               decoration: BoxDecoration(
                                 color: _isAdd
@@ -608,6 +611,7 @@ class _AdjustBalanceBottomSheetState extends State<AdjustBalanceBottomSheet> {
                             onTap: () => _setType(false),
                             child: AnimatedContainer(
                               duration: const Duration(milliseconds: 200),
+                              constraints: const BoxConstraints(minHeight: 44),
                               padding: const EdgeInsets.symmetric(vertical: 10),
                               decoration: BoxDecoration(
                                 color: !_isAdd
@@ -698,7 +702,8 @@ class _AdjustBalanceBottomSheetState extends State<AdjustBalanceBottomSheet> {
                           ),
                         ),
                         if (_selectedAmount > 0)
-                          GestureDetector(
+                          MinTapTarget(
+                            tooltip: 'Hapus nominal',
                             onTap: () {
                               _amountController.clear();
                               setState(() {
@@ -936,8 +941,8 @@ class _AdjustBalanceBottomSheetState extends State<AdjustBalanceBottomSheet> {
                                   _isAdd ? const Color(0xFF00A86B) : const Color(0xFF5E2B16),
                               content: Text(
                                 _isAdd
-                                    ? '✅ Saldo berhasil bertambah Rp ${_formatCurrency(_selectedAmount)}'
-                                    : '✅ Saldo berhasil berkurang Rp ${_formatCurrency(_selectedAmount)}',
+                                    ? 'Saldo berhasil bertambah Rp ${_formatCurrency(_selectedAmount)}'
+                                    : 'Saldo berhasil berkurang Rp ${_formatCurrency(_selectedAmount)}',
                                 style: const TextStyle(fontWeight: FontWeight.bold),
                               ),
                             ),

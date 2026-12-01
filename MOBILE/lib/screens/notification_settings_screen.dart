@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../services/api_service.dart';
 import '../services/notification_service.dart';
 import '../utils/theme.dart';
+import '../widgets/accessible_touch.dart';
 
 class NotificationSettingsScreen extends StatefulWidget {
   const NotificationSettingsScreen({super.key});
@@ -229,6 +230,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
         elevation: 0,
         centerTitle: true,
         leading: IconButton(
+          tooltip: 'Kembali',
           icon: const Icon(
             Icons.chevron_left_rounded,
             color: AppColors.primaryBrown,
@@ -334,7 +336,8 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                       color: AppColors.primaryBrown,
                     ),
                   ),
-                  GestureDetector(
+                  MinTapTarget(
+                    tooltip: 'Tandai semua terbaca',
                     onTap: _markAllAsRead,
                     child: const Text(
                       'Tandai terbaca',

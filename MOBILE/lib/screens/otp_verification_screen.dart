@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import '../utils/theme.dart';
 import '../navigation/app_router.dart';
 import '../services/auth_provider.dart';
+import '../widgets/accessible_touch.dart';
+import '../widgets/contact_support.dart';
 
 class OtpVerificationScreen extends StatefulWidget {
   final String? email;
@@ -148,12 +150,13 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: Container(
-          margin: const EdgeInsets.all(8),
+          margin: const EdgeInsets.all(4),
           decoration: const BoxDecoration(
             color: Colors.white,
             shape: BoxShape.circle,
           ),
           child: IconButton(
+            tooltip: 'Kembali',
             icon: const Icon(Icons.arrow_back,
                 color: AppColors.textDark, size: 18),
             onPressed: () => Navigator.pop(context),
@@ -249,7 +252,8 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                           letterSpacing: 1.1,
                         ),
                       ),
-                      GestureDetector(
+                      MinTapTarget(
+                        tooltip: 'Ubah email',
                         onTap: () => Navigator.pop(context),
                         child: Row(
                           children: const [
@@ -321,7 +325,8 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                           ],
                         ),
                         const SizedBox(height: 6),
-                        GestureDetector(
+                        MinTapTarget(
+                          tooltip: 'Kirim ulang kode',
                           onTap: (_countdown == 0 && !_isResending)
                               ? _handleResendOtp
                               : null,
@@ -415,21 +420,11 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
             Center(
               child: Column(
                 children: [
-                  RichText(
-                    text: const TextSpan(
-                      style:
-                          TextStyle(fontSize: 11, color: AppColors.textMuted),
-                      children: [
-                        TextSpan(text: 'Tidak menerima kode? '),
-                        TextSpan(
-                          text: 'Hubungi Bantuan MoneyMate ↗',
-                          style: TextStyle(
-                            color: AppColors.accentOrange,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
-                    ),
+                  const SupportEmailLink(
+                    prefix: 'Tidak menerima kode? ',
+                    linkText: 'Hubungi Bantuan MoneyMate',
+                    topic: 'Tidak Menerima Kode OTP',
+                    fontSize: 11,
                   ),
                   const SizedBox(height: 8),
                   Row(

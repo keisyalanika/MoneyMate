@@ -17,7 +17,9 @@ import 'ai_chat_screen.dart';
 import 'notification_screen.dart';
 import '../services/api_service.dart';
 import '../utils/currency_formatter.dart';
+import '../utils/note_formatter.dart';
 import '../widgets/user_avatar.dart';
+import '../widgets/accessible_touch.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({Key? key}) : super(key: key);
@@ -224,27 +226,27 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
             children: [
               // 1. Header (Profil & Tagline MoneyMate)
               _buildHeader(context),
-              const SizedBox(height: 18),
+              const SizedBox(height: 12),
 
               // 2. Card Total Saldo Aktif
               _buildSaldoCard(context),
-              const SizedBox(height: 20),
+              const SizedBox(height: 12),
 
               // 3. Quick Action Buttons (Catat, Struk, Budget, Goals)
               _buildQuickActions(context),
-              const SizedBox(height: 20),
+              const SizedBox(height: 12),
 
               // 4. Insight Keuanganmu (Banner AI)
               _buildInsightCard(context),
-              const SizedBox(height: 16),
+              const SizedBox(height: 10),
 
               // 5. Pencapaian Goals
               _buildGoalsCard(context),
-              const SizedBox(height: 16),
+              const SizedBox(height: 10),
 
               // 6. Transaksi Terakhir
               _buildRecentTransactionsCard(context),
-              const SizedBox(height: 20),
+              const SizedBox(height: 12),
             ],
           ),
         ),
@@ -316,7 +318,8 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
           ),
         ),
         const SizedBox(width: 8),
-        GestureDetector(
+        MinTapTarget(
+          tooltip: 'Notifikasi',
           onTap: () {
             Navigator.push(context, MaterialPageRoute(builder: (context) => const NotificationScreen()));
           },
@@ -387,25 +390,26 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
                             ),
                           ),
                           const SizedBox(width: 4),
-                          GestureDetector(
-                            behavior: HitTestBehavior.opaque,
+                          MinTapTarget(
+                            tooltip: _hideBalance
+                                ? 'Tampilkan saldo'
+                                : 'Sembunyikan saldo',
                             onTap: _toggleBalanceVisibility,
-                            child: Padding(
-                              padding: const EdgeInsets.all(2),
-                              child: Icon(
-                                _hideBalance
-                                    ? Icons.visibility_off_outlined
-                                    : Icons.visibility_outlined,
-                                color: Colors.white70,
-                                size: 16,
-                              ),
+                            child: Icon(
+                              _hideBalance
+                                  ? Icons.visibility_off_outlined
+                                  : Icons.visibility_outlined,
+                              color: Colors.white70,
+                              size: 16,
                             ),
                           ),
                         ],
                       ),
                     ),
                     const SizedBox(width: 8),
-                    InkWell(
+                    MinTapTarget(
+                      tooltip: 'Lihat rincian laporan',
+                      borderRadius: BorderRadius.circular(12),
                       onTap: () {
                         Navigator.push(
                           context,
@@ -431,10 +435,9 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
                       child: Text(
@@ -449,33 +452,40 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
                       ),
                     ),
                     const SizedBox(width: 8),
-                    ElevatedButton.icon(
-                      onPressed: () async {
+                    MinTapTarget(
+                      tooltip: 'Tambah saldo',
+                      borderRadius: BorderRadius.circular(20),
+                      onTap: () async {
                         // Memanggil Bottom Sheet Penyesuaian Saldo
                         await AdjustBalanceBottomSheet.show(context, isAdd: true);
                       },
-                      icon: Icon(Icons.add, size: 16, color: AppColors.primary),
-                      label: Text(
-                        'Tambah',
-                        style: TextStyle(
-                          color: AppColors.primary,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13,
-                        ),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        elevation: 0,
+                      child: Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 8),
-                        shape: RoundedRectangleBorder(
+                            horizontal: 12, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
                           borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: const [
+                            Icon(Icons.add, size: 14, color: AppColors.primary),
+                            SizedBox(width: 4),
+                            Text(
+                              'Tambah',
+                              style: TextStyle(
+                                color: AppColors.primary,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 4),
                 const Divider(color: Colors.white24, height: 1),
                 const SizedBox(height: 12),
                 GestureDetector(
@@ -486,6 +496,7 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
                     );
                   },
                   child: Container(
+                    constraints: const BoxConstraints(minHeight: 44),
                     color: Colors.transparent,
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -610,7 +621,7 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
                       size: 22,
                     ),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 4),
                   Text(
                     item['label']?.toString() ?? '',
                     maxLines: 1,
@@ -694,7 +705,7 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
   Widget _buildInsightCard(BuildContext context) {
     final auth = Provider.of<AuthProvider>(context);
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
       decoration: BoxDecoration(
         color: const Color(0xFFFFF9F5),
         borderRadius: BorderRadius.circular(20),
@@ -744,13 +755,14 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
           Text(
             _buildInsightText(auth),
             style: const TextStyle(color: Colors.black87, fontSize: 12, height: 1.4),
           ),
-          const SizedBox(height: 10),
-          GestureDetector(
+          const SizedBox(height: 4),
+          MinTapTarget(
+            tooltip: 'Lihat solusi AI',
             onTap: () {
               Navigator.push(context, MaterialPageRoute(builder: (context) => const AiInsightScreen()));
             },
@@ -826,7 +838,7 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
                 ),
               ],
             ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 8),
           FutureBuilder<List<Map<String, dynamic>>>(
             future: _goalsFuture,
             builder: (context, snapshot) {
@@ -1018,9 +1030,9 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
       final formattedAmt = NumberFormat('#,###', 'id_ID').format(amt).replaceAll(',', '.');
       final String cat = tx['category']?.toString() ?? tx['title']?.toString() ?? 'Transaksi';
       final String name = tx['name']?.toString().trim() ?? '';
-      final String note = (tx['note'] != null && tx['note'].toString().isNotEmpty)
-          ? tx['note'].toString()
-          : (isExpense ? 'Pengeluaran' : 'Pemasukan');
+      final String? cleanNote = cleanTransactionNote(tx['note']);
+      final String note =
+          cleanNote ?? (isExpense ? 'Pengeluaran' : 'Pemasukan');
       return {
         'icon': _getCategoryIcon(cat),
         'title': name.isNotEmpty ? name : cat,
@@ -1036,7 +1048,7 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
     }).toList();
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
@@ -1056,7 +1068,8 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
                   color: Colors.black87,
                 ),
               ),
-              GestureDetector(
+              MinTapTarget(
+                tooltip: 'Lihat semua transaksi',
                 onTap: () {
                   Navigator.push(
                     context,
@@ -1075,7 +1088,7 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 2),
           if (transactions.isEmpty)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 12),
@@ -1096,7 +1109,7 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
             physics: const NeverScrollableScrollPhysics(),
             itemCount: transactions.length,
             separatorBuilder: (context, index) =>
-                const Divider(color: Colors.black12, height: 16),
+                const Divider(color: Colors.black12, height: 10),
             itemBuilder: (context, index) {
               final item = transactions[index];
               return Row(

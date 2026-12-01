@@ -6,6 +6,7 @@ import '../services/auth_provider.dart';
 import '../utils/currency_formatter.dart';
 import '../utils/theme.dart';
 import 'goal_funds_success_modal.dart';
+import '../widgets/accessible_touch.dart';
 
 class AddGoalFundsScreen extends StatefulWidget {
   final Map<String, dynamic> goal;
@@ -184,6 +185,7 @@ class _AddGoalFundsScreenState extends State<AddGoalFundsScreen> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
+          tooltip: 'Kembali',
           icon: const Icon(Icons.arrow_back, color: Color(0xFF2C1A14), size: 24),
           onPressed: () => Navigator.pop(context),
         ),
@@ -489,7 +491,8 @@ class _AddGoalFundsScreenState extends State<AddGoalFundsScreen> {
                 ),
               ),
               if (_amount > 0)
-                GestureDetector(
+                MinTapTarget(
+                  tooltip: 'Hapus nominal',
                   onTap: () {
                     _amountController.clear();
                     setState(() {});
@@ -522,6 +525,8 @@ class _AddGoalFundsScreenState extends State<AddGoalFundsScreen> {
                 child: GestureDetector(
                   onTap: () => _setAmount(_shortage),
                   child: Container(
+                    constraints: const BoxConstraints(minHeight: 44),
+                    alignment: Alignment.center,
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     decoration: BoxDecoration(
                       color: const Color(0xFFF9EFEA),
@@ -556,6 +561,8 @@ class _AddGoalFundsScreenState extends State<AddGoalFundsScreen> {
     return GestureDetector(
       onTap: () => _setAmount(amount),
       child: Container(
+        constraints: const BoxConstraints(minHeight: 44),
+        alignment: Alignment.center,
         padding: const EdgeInsets.symmetric(vertical: 12),
         decoration: BoxDecoration(
           color: const Color(0xFFF8F4F1),

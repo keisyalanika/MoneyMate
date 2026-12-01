@@ -188,15 +188,16 @@ export class TransactionService {
     return updated;
   }
 
-  async deleteTransaction(id: number) {
+  async deleteTransaction(id: number, userId?: number) {
     const transaction = await this.transactions.findById(id);
-    if (transaction) {
-      const oldDelta =
-        transaction.type?.toLowerCase() === 'income'
-          ? Number(transaction.amount)
-          : -Number(transaction.amount);
-      await this.applyWalletDelta(transaction.user_id, -oldDelta);
-    }
+    if (!transaction) return false;
+    if (userId !== undefined && transaction.user_id !== userId) return false;
+
+    const oldDelta =
+      transaction.type?.toLowerCase() === 'income'
+        ? Number(transaction.amount)
+        : -Number(transaction.amount);
+    await this.applyWalletDelta(transaction.user_id, -oldDelta);
 
     return this.transactions.remove(id);
   }
@@ -286,13 +287,13 @@ export class TransactionService {
       if (ratio >= 100) {
         await this.notifications.create({
           user_id: data.user_id,
-          title: '⚠️ Peringatan Overbudget!',
+          title: 'Peringatan Overbudget',
           message: `Pengeluaran kategori ${budget.category_name} sudah mencapai Rp ${totalSpent.toLocaleString('id-ID')} (melebihi pagu anggaran Rp ${limitAmount.toLocaleString('id-ID')}).`,
         });
       } else if (ratio >= 80) {
         await this.notifications.create({
           user_id: data.user_id,
-          title: '⚡ Peringatan Kuota Anggaran',
+          title: 'Peringatan Kuota Anggaran',
           message: `Pengeluaran kategori ${budget.category_name} telah mencapai ${Math.round(ratio)}% dari anggaran bulanan Anda.`,
         });
       }

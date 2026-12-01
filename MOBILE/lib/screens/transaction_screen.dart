@@ -58,6 +58,7 @@ class _TransactionScreenState extends State<TransactionScreen> {
         scrolledUnderElevation: 0,
         leading: widget.showBackButton
             ? IconButton(
+                tooltip: 'Kembali',
                 icon: const Icon(Icons.arrow_back, color: AppColors.textDark),
                 onPressed: () {
                   if (Navigator.canPop(context)) {
@@ -299,6 +300,7 @@ class _TransactionScreenState extends State<TransactionScreen> {
         scrolledUnderElevation: 0,
         leading: widget.showBackButton
             ? IconButton(
+                tooltip: 'Kembali',
                 icon: const Icon(Icons.arrow_back, color: AppColors.textDark),
                 onPressed: () {
                   if (Navigator.canPop(context)) Navigator.pop(context);
@@ -320,6 +322,7 @@ class _TransactionScreenState extends State<TransactionScreen> {
         ),
         actions: [
           IconButton(
+            tooltip: 'Muat ulang',
             icon: const Icon(Icons.refresh_rounded, color: AppColors.textDark, size: 22),
             onPressed: () => auth.fetchTransactions(),
           ),
@@ -384,6 +387,7 @@ class _TransactionScreenState extends State<TransactionScreen> {
                       _buildDateHeader(day, dayTotals),
                       const SizedBox(height: 10),
                       Container(
+                        clipBehavior: Clip.antiAlias,
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(20),
@@ -399,34 +403,79 @@ class _TransactionScreenState extends State<TransactionScreen> {
                                 tx['title']?.toString() ??
                                 'Lainnya';
                             final String name = tx['name']?.toString().trim() ?? '';
-                            final String note = (tx['note'] != null && tx['note'].toString().isNotEmpty)
-                                ? tx['note'].toString()
-                                : '';
                             final String title = name.isNotEmpty ? name : cat;
-                            final String subtitle = name.isNotEmpty
-                                ? (note.isNotEmpty ? '$cat • $note' : cat)
-                                : (note.isNotEmpty ? note : cat);
-                            return Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                _buildTransactionItem(
-                                  icon: _getCategoryIcon(cat),
-                                  iconBg: isExp ? const Color(0xFFF5F0EB) : const Color(0xFFE8F5E9),
-                                  iconColor: isExp ? AppColors.primaryBrown : const Color(0xFF16A34A),
-                                  title: title,
-                                  hasReceipt: tx['receipt_image_url'] != null,
-                                  subtitle1: subtitle,
-                                  subtitle2: isExp ? 'Pengeluaran' : 'Pemasukan',
-                                  amount: '${isExp ? '-' : '+'}Rp ${_formatAmount(tx['amount'])}',
-                                  isExpense: isExp,
-                                  time: _formatTimeLabel(day),
-                                  badgeText: isExp ? null : 'Pemasukan',
-                                  badgeColor: const Color(0xFFDCFCE7),
-                                  badgeTextColor: const Color(0xFF16A34A),
-                                ),
-                                if (i < items.length - 1)
-                                  const Divider(color: Color(0xFFF0E5D8), height: 1, indent: 64),
-                              ],
+                            final String subtitle = name.isNotEmpty ? cat : '';
+                            final int? txId =
+                                int.tryParse(tx['id']?.toString() ?? '');
+                            return Dismissible(
+                              key: ValueKey(
+                                  'tx-${tx['id']}-$i-${day.toIso8601String()}'),
+                              direction: DismissDirection.endToStart,
+                              background: Container(
+                                alignment: Alignment.centerRight,
+                                padding: const EdgeInsets.only(right: 24),
+                                color: const Color(0xFFFEE2E2),
+                                child: const Icon(Icons.delete_outline,
+                                    color: Color(0xFFDC2626)),
+                              ),
+                              confirmDismiss: (_) async {
+                                if (txId == null) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                          'Transaksi belum tersinkron. Muat ulang dulu ya.'),
+                                    ),
+                                  );
+                                  return false;
+                                }
+                                return _confirmDeleteDialog(context);
+                              },
+                              onDismissed: (_) async {
+                                final ok = await auth.deleteTransaction(txId!);
+                                if (!mounted) return;
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(ok
+                                        ? 'Transaksi berhasil dihapus.'
+                                        : 'Gagal menghapus transaksi. Coba lagi.'),
+                                  ),
+                                );
+                              },
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  _buildTransactionItem(
+                                    icon: _getCategoryIcon(cat),
+                                    iconBg: isExp
+                                        ? const Color(0xFFF5F0EB)
+                                        : const Color(0xFFE8F5E9),
+                                    iconColor: isExp
+                                        ? AppColors.primaryBrown
+                                        : const Color(0xFF16A34A),
+                                    title: title,
+                                    hasReceipt:
+                                        tx['receipt_image_url'] != null,
+                                    subtitle1: subtitle,
+                                    amount:
+                                        '${isExp ? '-' : '+'}Rp ${_formatAmount(tx['amount'])}',
+                                    isExpense: isExp,
+                                    time: _formatTimeLabel(day),
+                                    badgeText:
+                                        isExp ? 'Pengeluaran' : 'Pemasukan',
+                                    badgeColor: isExp
+                                        ? const Color(0xFFFEE2E2)
+                                        : const Color(0xFFDCFCE7),
+                                    badgeTextColor: isExp
+                                        ? const Color(0xFFDC2626)
+                                        : const Color(0xFF16A34A),
+                                  ),
+                                  if (i < items.length - 1)
+                                    const Divider(
+                                        color: Color(0xFFF0E5D8),
+                                        height: 1,
+                                        indent: 64),
+                                ],
+                              ),
                             );
                           }).toList(),
                         ),
@@ -595,6 +644,30 @@ class _TransactionScreenState extends State<TransactionScreen> {
   }
 
 
+  Future<bool> _confirmDeleteDialog(BuildContext context) async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Hapus transaksi?'),
+        content: const Text('Transaksi yang dihapus tidak bisa dikembalikan.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFDC2626),
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    return result ?? false;
+  }
+
   Widget _buildTransactionItem({
     required IconData icon,
     required Color iconBg,
@@ -605,7 +678,6 @@ class _TransactionScreenState extends State<TransactionScreen> {
     Color? badgeColor,
     Color? badgeTextColor,
     required String subtitle1,
-    required String subtitle2,
     required String amount,
     required bool isExpense,
     required String time,
@@ -673,38 +745,18 @@ class _TransactionScreenState extends State<TransactionScreen> {
                     ]
                   ],
                 ),
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    Expanded(
-                      flex: 4,
-                      child: Text(
-                        subtitle1,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: AppColors.textMuted,
-                        ),
-                        maxLines: 2,
-                      ),
+                if (subtitle1.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    subtitle1,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: AppColors.textMuted,
                     ),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 6),
-                      child: Icon(Icons.circle, size: 3, color: AppColors.textMuted),
-                    ),
-                    Expanded(
-                      flex: 3,
-                      child: Text(
-                        subtitle2,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: AppColors.textMuted,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
               ],
             ),
           ),

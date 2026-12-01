@@ -3,6 +3,7 @@ import '../services/api_service.dart';
 import '../utils/budget_icons.dart';
 import '../utils/currency_formatter.dart';
 import '../utils/theme.dart';
+import '../widgets/accessible_touch.dart';
 
 class KelolaCategoryItem {
   final String id;
@@ -274,7 +275,8 @@ class _KelolaCategoryScreenState extends State<KelolaCategoryScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               child: Row(
                 children: [
-                  GestureDetector(
+                  MinTapTarget(
+                    tooltip: 'Kembali',
                     onTap: () => Navigator.pop(context),
                     child: const Icon(Icons.arrow_back, color: AppColors.textDark),
                   ),
@@ -449,7 +451,8 @@ class _KelolaCategoryScreenState extends State<KelolaCategoryScreen> {
                               runSpacing: 8,
                               children: List.generate(_availableIcons.length, (index) {
                                 final isSelected = _selectedIconIndex == index;
-                                return GestureDetector(
+                                return MinTapTarget(
+                                  tooltip: 'Pilih ikon',
                                   onTap: () => setState(() => _selectedIconIndex = index),
                                   child: AnimatedContainer(
                                     duration: const Duration(milliseconds: 200),
@@ -483,7 +486,8 @@ class _KelolaCategoryScreenState extends State<KelolaCategoryScreen> {
                               runSpacing: 8,
                               children: List.generate(_availableColors.length, (index) {
                                 final isSelected = _selectedColorIndex == index;
-                                return GestureDetector(
+                                return MinTapTarget(
+                                  tooltip: 'Pilih warna',
                                   onTap: () => setState(() => _selectedColorIndex = index),
                                   child: AnimatedContainer(
                                     duration: const Duration(milliseconds: 200),
@@ -714,7 +718,8 @@ class _KelolaCategoryScreenState extends State<KelolaCategoryScreen> {
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            GestureDetector(
+            MinTapTarget(
+              tooltip: 'Sematkan kategori',
               onTap: () => setState(() => cat.isPinned = !cat.isPinned),
               child: Icon(
                 cat.isPinned ? Icons.push_pin : Icons.push_pin_outlined,
@@ -722,13 +727,13 @@ class _KelolaCategoryScreenState extends State<KelolaCategoryScreen> {
                 size: 18,
               ),
             ),
-            const SizedBox(width: 8),
-            GestureDetector(
+            MinTapTarget(
+              tooltip: 'Edit kategori',
               onTap: () => _editCategory(cat),
               child: const Icon(Icons.edit_outlined, color: AppColors.textMuted, size: 18),
             ),
-            const SizedBox(width: 8),
-            GestureDetector(
+            MinTapTarget(
+              tooltip: 'Hapus kategori',
               onTap: () => _deleteCategory(cat),
               child: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 18),
             ),

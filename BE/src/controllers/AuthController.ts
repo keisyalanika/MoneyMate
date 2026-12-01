@@ -79,7 +79,7 @@ export class AuthController {
     return AppBaseResponse.raw(res, {
       id: user.id,
       name: user.name,
-      nickname: user.nickname || (user.name ? user.name.split(' ')[0] : ''),
+      nickname: user.nickname || user.name || '',
       email: user.email,
       phone: user.phone || '',
       avatar_url: user.avatar_url || '',
@@ -105,7 +105,7 @@ export class AuthController {
       res,
       {
         ...user,
-        nickname: user.nickname || (user.name ? user.name.split(' ')[0] : ''),
+        nickname: user.nickname || user.name || '',
         token: generateToken(String(user.id), user.role),
       },
       201
@@ -200,7 +200,7 @@ export class AuthController {
     return AppBaseResponse.raw(res, {
       id: user.id,
       name: user.name,
-      nickname: user.nickname || (user.name ? user.name.split(' ')[0] : ''),
+      nickname: user.nickname || user.name || '',
       email: user.email,
       phone: user.phone || '',
       avatar_url: user.avatar_url || '',

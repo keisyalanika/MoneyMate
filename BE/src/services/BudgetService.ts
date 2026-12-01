@@ -43,8 +43,8 @@ export class BudgetService {
 
     const isWarning = alertType === 'warning';
     const title = isWarning
-      ? '⚠️ Peringatan Anggaran dari Admin'
-      : '👏 Apresiasi Keuangan dari Admin';
+      ? 'Peringatan Anggaran dari Admin'
+      : 'Apresiasi Keuangan dari Admin';
     const message =
       customMessage ||
       (isWarning

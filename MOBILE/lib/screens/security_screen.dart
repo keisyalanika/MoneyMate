@@ -95,6 +95,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
                       ),
                     ),
                     IconButton(
+                      tooltip: 'Tutup',
                       icon: const Icon(Icons.close, size: 20, color: AppColors.textMuted),
                       onPressed: () => Navigator.pop(ctx),
                     ),
@@ -127,6 +128,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
                       borderSide: const BorderSide(color: AppColors.inputBorder),
                     ),
                     suffixIcon: IconButton(
+                      tooltip: 'Tampilkan atau sembunyikan kata sandi',
                       icon: Icon(
                         obscureCurrent ? Icons.visibility_off_outlined : Icons.visibility_outlined,
                         size: 20,
@@ -158,6 +160,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
                       borderSide: const BorderSide(color: AppColors.inputBorder),
                     ),
                     suffixIcon: IconButton(
+                      tooltip: 'Tampilkan atau sembunyikan kata sandi',
                       icon: Icon(
                         obscureNew ? Icons.visibility_off_outlined : Icons.visibility_outlined,
                         size: 20,
@@ -191,6 +194,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
                       borderSide: const BorderSide(color: AppColors.inputBorder),
                     ),
                     suffixIcon: IconButton(
+                      tooltip: 'Tampilkan atau sembunyikan kata sandi',
                       icon: Icon(
                         obscureConfirm ? Icons.visibility_off_outlined : Icons.visibility_outlined,
                         size: 20,
@@ -393,6 +397,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
+          tooltip: 'Kembali',
           icon: const Icon(Icons.arrow_back_ios_new_rounded, color: AppColors.primaryBrown, size: 20),
           onPressed: () => Navigator.pop(context),
         ),

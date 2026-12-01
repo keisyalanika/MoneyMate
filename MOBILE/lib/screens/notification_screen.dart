@@ -125,6 +125,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
+          tooltip: 'Kembali',
           icon: const Icon(Icons.arrow_back_ios_new, color: Color(0xFF2C1A14), size: 20),
           onPressed: () => Navigator.pop(context),
         ),

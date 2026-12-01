@@ -9,6 +9,7 @@ import '../utils/budget_icons.dart';
 import '../utils/currency_formatter.dart';
 import 'kelola_kategori_screen.dart';
 import 'detail_anggaran_screen.dart';
+import '../widgets/accessible_touch.dart';
 
 class BudgetScreen extends StatefulWidget {
   const BudgetScreen({super.key});
@@ -265,6 +266,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                             shape: BoxShape.circle,
                           ),
                           child: IconButton(
+                            tooltip: 'Hapus anggaran',
                             icon: const Icon(Icons.delete_outline_rounded, color: Color(0xFF8C827A), size: 20),
                             onPressed: () {
                               Navigator.pop(ctx);
@@ -985,6 +987,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
         onTap: onTap,
         borderRadius: BorderRadius.circular(12),
         child: Container(
+          constraints: const BoxConstraints(minHeight: 44),
           padding: const EdgeInsets.symmetric(vertical: 10),
           decoration: BoxDecoration(
             color: isHighlight ? const Color(0xFFF9EFE7) : Colors.white,
@@ -1012,6 +1015,8 @@ class _BudgetScreenState extends State<BudgetScreen> {
       onTap: onTap,
       borderRadius: BorderRadius.circular(8),
       child: Container(
+        constraints: const BoxConstraints(minHeight: 44),
+        alignment: Alignment.center,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(
           color: isSelected ? const Color(0xFF4A2518) : const Color(0xFFF5F1EB),
@@ -1564,8 +1569,8 @@ class _BudgetScreenState extends State<BudgetScreen> {
                     Row(
                       children: [
                         Container(
-                          width: 40,
-                          height: 40,
+                          width: 44,
+                          height: 44,
                           decoration: BoxDecoration(
                             color: Colors.white,
                             shape: BoxShape.circle,
@@ -1578,6 +1583,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                             ],
                           ),
                           child: IconButton(
+                            tooltip: 'Kembali',
                             padding: EdgeInsets.zero,
                             icon: const Icon(Icons.chevron_left_rounded, size: 24, color: Color(0xFF2E150D)),
                             onPressed: () => Navigator.pop(context),
@@ -1958,6 +1964,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           IconButton(
+                            tooltip: 'Bulan sebelumnya',
                             icon: const Icon(Icons.chevron_left_rounded, size: 20, color: Color(0xFF2E150D)),
                             onPressed: () => _changeMonth(-1),
                           ),
@@ -1976,6 +1983,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                             ],
                           ),
                           IconButton(
+                            tooltip: 'Bulan berikutnya',
                             icon: const Icon(Icons.chevron_right_rounded, size: 20, color: Color(0xFF2E150D)),
                             onPressed: () => _changeMonth(1),
                           ),
@@ -2013,7 +2021,8 @@ class _BudgetScreenState extends State<BudgetScreen> {
                             color: Color(0xFF2E150D),
                           ),
                         ),
-                        GestureDetector(
+                        MinTapTarget(
+                          tooltip: 'Kelola kategori',
                           onTap: () async {
                             await Navigator.push(
                               context,
@@ -2308,6 +2317,8 @@ class _BudgetScreenState extends State<BudgetScreen> {
                                       onTap: () => _showEditBudgetSheet(item),
                                       borderRadius: BorderRadius.circular(10),
                                       child: Container(
+                                        constraints: const BoxConstraints(minHeight: 44),
+                                        alignment: Alignment.center,
                                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                                         decoration: BoxDecoration(
                                           color: const Color(0xFFF5F1EB),
@@ -2326,7 +2337,9 @@ class _BudgetScreenState extends State<BudgetScreen> {
                                   else
                                     InkWell(
                                       onTap: () => _showEditBudgetSheet(item),
-                                      child: Padding(
+                                      child: Container(
+                                        constraints: const BoxConstraints(minHeight: 44),
+                                        alignment: Alignment.center,
                                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
                                         child: Text(
                                           item['actionLabel']?.toString() ?? 'Sesuaikan',

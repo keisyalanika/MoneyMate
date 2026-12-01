@@ -178,6 +178,10 @@ class NotificationService {
         priority: Priority.high,
         color: Color(0xFF592314),
         icon: '@mipmap/ic_launcher',
+        largeIcon: DrawableResourceAndroidBitmap('ic_notification_large'),
+        category: AndroidNotificationCategory.status,
+        visibility: NotificationVisibility.public,
+        ticker: 'MoneyMate',
       );
 
   NotificationDetails get _details => NotificationDetails(
@@ -197,7 +201,7 @@ class NotificationService {
   }) async {
     await _plugin.show(
       _idTransaksi,
-      tipe == 'pemasukan' ? '💰 Pemasukan Dicatat!' : '📝 Pengeluaran Dicatat!',
+      tipe == 'pemasukan' ? 'Pemasukan Dicatat' : 'Pengeluaran Dicatat',
       '$kategori — $nominal',
       _details,
     );
@@ -211,7 +215,7 @@ class NotificationService {
     final bool overBudget = persen >= 100;
     await _plugin.show(
       _idBudgetWarning,
-      overBudget ? '🔴 Budget $kategori Melebihi Batas!' : '⚠️ Budget $kategori Hampir Habis',
+      overBudget ? 'Budget $kategori Melebihi Batas' : 'Budget $kategori Hampir Habis',
       overBudget
           ? 'Pengeluaran $kategori sudah $persen% dari limit bulan ini.'
           : 'Sudah terpakai $persen% dari limit budget $kategori.',

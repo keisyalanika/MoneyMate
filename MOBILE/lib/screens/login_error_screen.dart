@@ -4,6 +4,7 @@ import '../utils/theme.dart';
 import '../services/auth_provider.dart';
 import '../navigation/app_router.dart';
 import 'forgot_password_screen.dart';
+import '../widgets/accessible_touch.dart';
 
 class LoginErrorScreen extends StatefulWidget {
   const LoginErrorScreen({super.key});
@@ -176,7 +177,8 @@ class _LoginErrorScreenState extends State<LoginErrorScreen> {
                                 ),
                               ),
                             ),
-                            GestureDetector(
+                            MinTapTarget(
+                              tooltip: 'Tutup pesan error',
                               onTap: () {
                                 setState(() {
                                   _showErrorBanner = false;
@@ -280,6 +282,7 @@ class _LoginErrorScreenState extends State<LoginErrorScreen> {
                           size: 20,
                         ),
                         suffixIcon: IconButton(
+                          tooltip: 'Tampilkan atau sembunyikan kata sandi',
                           icon: Icon(
                             _obscureText
                                 ? Icons.visibility_off_outlined
@@ -330,7 +333,8 @@ class _LoginErrorScreenState extends State<LoginErrorScreen> {
                               fontSize: 11,
                             ),
                           ),
-                          GestureDetector(
+                          MinTapTarget(
+                            tooltip: 'Lupa kata sandi',
                             onTap: () {
                               Navigator.push(
                                 context,
@@ -399,10 +403,10 @@ class _LoginErrorScreenState extends State<LoginErrorScreen> {
                             fontSize: 13,
                           ),
                         ),
-                        GestureDetector(
-                          onTap: () {
-                            // Navigasi ke Halaman Register
-                          },
+                        MinTapTarget(
+                          tooltip: 'Daftar sekarang',
+                          onTap: () =>
+                              Navigator.pushNamed(context, AppRouter.register),
                           child: const Text(
                             'Daftar sekarang',
                             style: TextStyle(

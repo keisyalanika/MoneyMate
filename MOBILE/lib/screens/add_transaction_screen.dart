@@ -32,12 +32,22 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
   File? _receiptImage;
   bool _isScanningReceipt = false;
+  bool _isSaving = false;
   final ImagePicker _picker = ImagePicker();
 
   final TextEditingController _nominalController = TextEditingController();
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _noteController = TextEditingController();
   final TextEditingController _customCategoryController = TextEditingController();
+
+  static const int _maxNoteLength = 100;
+
+  double get _enteredAmount {
+    final digits = _nominalController.text.replaceAll(RegExp(r'[^0-9]'), '');
+    return double.tryParse(digits) ?? 0;
+  }
+
+  bool get _canSave => _enteredAmount > 0 && _selectedCategory.isNotEmpty;
 
   List<CategoryModel> get _filteredCategories {
     final seen = <String>{};
@@ -90,6 +100,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
+          tooltip: 'Kembali',
           icon: const Icon(Icons.arrow_back, color: AppColors.textDark),
           onPressed: () => Navigator.pop(context),
         ),
@@ -118,6 +129,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     child: GestureDetector(
                       onTap: () => _setType(true),
                       child: Container(
+                        constraints: const BoxConstraints(minHeight: 44),
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         decoration: BoxDecoration(
                           color: isIncome ? AppColors.primaryBrown : Colors.transparent,
@@ -149,6 +161,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     child: GestureDetector(
                       onTap: () => _setType(false),
                       child: Container(
+                        constraints: const BoxConstraints(minHeight: 44),
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         decoration: BoxDecoration(
                           color: !isIncome ? AppColors.primaryBrown : Colors.transparent,
@@ -221,6 +234,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                           child: TextField(
                             controller: _nominalController,
                             keyboardType: TextInputType.number,
+                            onChanged: (_) => setState(() {}),
                             inputFormatters: [
                               FilteringTextInputFormatter.digitsOnly,
                               ThousandsSeparatorInputFormatter(),
@@ -393,7 +407,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                         TextField(
                           controller: _noteController,
                           maxLines: 3,
-                          maxLength: 100,
+                          maxLength: _maxNoteLength,
                           onChanged: (_) => setState(() {}),
                           decoration: InputDecoration(
                             isDense: true,
@@ -409,10 +423,13 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          '${_noteController.text.length}/100',
+                          '${_noteController.text.length}/$_maxNoteLength',
                           style: TextStyle(
                             fontSize: 10,
-                            color: AppColors.textMuted.withOpacity(0.7),
+                            fontWeight: FontWeight.w600,
+                            color: _noteController.text.length >= _maxNoteLength
+                                ? AppColors.errorText
+                                : AppColors.textMuted.withOpacity(0.7),
                           ),
                         ),
                       ],
@@ -432,7 +449,10 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               width: double.infinity,
               height: 54,
               child: ElevatedButton(
-                onPressed: () async {
+                onPressed: (!_canSave || _isSaving)
+                    ? null
+                    : () async {
+                  if (_isSaving) return;
                   final String nominal = _nominalController.text.trim();
                   if (nominal.isEmpty) {
                     ScaffoldMessenger.of(context).showSnackBar(
@@ -471,6 +491,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                   }
 
                   final auth = Provider.of<AuthProvider>(context, listen: false);
+                  setState(() => _isSaving = true);
                   final success = await auth.addTransaction(
                     type: isIncome ? 'income' : 'expense',
                     amount: amount,
@@ -482,6 +503,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
                   if (!mounted) return;
                   if (!success) {
+                    setState(() => _isSaving = false);
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
                         content: Text('Gagal menyimpan transaksi. Periksa koneksi ke server.'),
@@ -519,14 +541,23 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                   ),
                   elevation: 0,
                 ),
-                child: const Text(
-                  'Simpan',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 15,
-                  ),
-                ),
+                child: _isSaving
+                    ? const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.5,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Text(
+                        'Simpan',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 15,
+                        ),
+                      ),
               ),
             ),
             const SizedBox(height: 20),
@@ -978,7 +1009,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
     if (result.merchantName != null && result.merchantName!.isNotEmpty) {
       final String merchant = result.merchantName!;
-      _noteController.text = merchant.length > 100 ? merchant.substring(0, 100) : merchant;
+      _noteController.text = merchant.length > _maxNoteLength
+          ? merchant.substring(0, _maxNoteLength)
+          : merchant;
     }
 
     setState(() {});

@@ -40,9 +40,9 @@ class AuthProvider with ChangeNotifier {
   bool get isInitialized => _isInitialized;
   bool get isLoggedIn => _isLoggedIn;
   String get userName => _userName;
-  String get userNickname => _userNickname.isNotEmpty 
-      ? _userNickname 
-      : (_userName.isNotEmpty && _userName != 'Guest' ? _userName.split(' ').first : 'Pengguna');
+  String get userNickname => _userNickname.isNotEmpty
+      ? _userNickname
+      : (_userName.isNotEmpty && _userName != 'Guest' ? _userName : 'Pengguna');
   String get userEmail => _userEmail;
   String get currentUserEmail => _userEmail;
   String get userPhone => _userPhone;
@@ -170,6 +170,7 @@ class AuthProvider with ChangeNotifier {
     _errorMessage = null;
     final normalizedEmail = email.trim().toLowerCase();
     final cleanName = name.trim();
+    final cleanNickname = nickname?.trim() ?? '';
 
     // Kirim ke Backend API
     try {
@@ -179,6 +180,7 @@ class AuthProvider with ChangeNotifier {
             headers: {'Content-Type': 'application/json'},
             body: jsonEncode({
               'name': cleanName,
+              if (cleanNickname.isNotEmpty) 'nickname': cleanNickname,
               'email': normalizedEmail,
               'password': password,
               'phone': phone?.trim(),
@@ -225,7 +227,7 @@ class AuthProvider with ChangeNotifier {
       if (response.statusCode == 200) {
         _isLoggedIn = true;
         _userName = (data['name'] ?? 'Pengguna').toString();
-        _userNickname = (data['nickname'] ?? _userName.split(' ').first).toString();
+        _userNickname = (data['nickname'] ?? _userName).toString();
         _userEmail = (data['email'] ?? normalizedEmail).toString();
         _userPhone = (data['phone'] ?? '').toString();
         _avatarUrl = (data['avatar_url'] ?? '').toString();
@@ -308,7 +310,7 @@ class AuthProvider with ChangeNotifier {
           final Map<String, dynamic> data = res['data'];
           _isLoggedIn = true;
           _userName = (data['name'] ?? name).toString();
-          _userNickname = (data['nickname'] ?? _userName.split(' ').first).toString();
+          _userNickname = (data['nickname'] ?? _userName).toString();
           _userEmail = (data['email'] ?? email).toString();
           _userPhone = (data['phone'] ?? '').toString();
           _avatarUrl = (data['avatar_url'] ?? photoUrl ?? '').toString();
@@ -421,7 +423,7 @@ class AuthProvider with ChangeNotifier {
     if (nickname != null && nickname.trim().isNotEmpty) {
       _userNickname = nickname.trim();
     } else if (name != null && name.trim().isNotEmpty && _userNickname.isEmpty) {
-      _userNickname = _userName.split(' ').first;
+      _userNickname = _userName;
     }
     if (email != null && email.trim().isNotEmpty) {
       _userEmail = email.trim();
@@ -710,6 +712,26 @@ class AuthProvider with ChangeNotifier {
       _isLoadingTransactions = false;
       notifyListeners();
     }
+  }
+
+  /// Hapus transaksi. Item langsung dihilangkan dari daftar (optimistic),
+  /// lalu dikembalikan bila server gagal memproses.
+  Future<bool> deleteTransaction(int id) async {
+    final prevTransactions = List<Map<String, dynamic>>.from(_transactions);
+    _transactions.removeWhere(
+      (tx) => int.tryParse(tx['id']?.toString() ?? '') == id,
+    );
+    notifyListeners();
+
+    final success = await ApiService.deleteTransaction(id);
+    if (!success) {
+      _transactions = prevTransactions;
+      notifyListeners();
+      return false;
+    }
+
+    await refreshFinance();
+    return true;
   }
 
   Future<bool> addTransaction({

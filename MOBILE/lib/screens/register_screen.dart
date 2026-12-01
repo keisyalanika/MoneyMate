@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../navigation/app_router.dart';
 import '../services/auth_provider.dart';
 import '../utils/theme.dart';
+import '../widgets/accessible_touch.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -97,6 +98,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
+          tooltip: 'Kembali',
           icon: const Icon(Icons.arrow_back, color: AppColors.textDark),
           onPressed: () => Navigator.pop(context),
         ),
@@ -141,7 +143,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             style: const TextStyle(color: AppColors.errorText, fontSize: 12, fontWeight: FontWeight.w500),
                           ),
                         ),
-                        GestureDetector(
+                        MinTapTarget(
+                          tooltip: 'Tutup pesan error',
                           onTap: () => setState(() => _errorMessage = null),
                           child: const Icon(Icons.close, color: AppColors.errorText, size: 16),
                         ),
@@ -176,7 +179,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 TextFormField(
                   controller: _nicknameController,
                   decoration: _buildInputDecoration(
-                    hint: 'Contoh: Keisya (otomatis kata pertama jika kosong)',
+                    hint: 'Contoh: lanika (otomatis nama lengkap jika kosong)',
                     icon: Icons.badge_outlined,
                   ),
                 ),
@@ -236,6 +239,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     hint: 'Buat kata sandi minimal 6 karakter',
                     icon: Icons.lock_outline,
                     suffixIcon: IconButton(
+                      tooltip: 'Tampilkan atau sembunyikan kata sandi',
                       icon: Icon(
                         _obscurePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined,
                         size: 20,
@@ -266,6 +270,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     hint: 'Ulangi kata sandi Anda',
                     icon: Icons.lock_outline,
                     suffixIcon: IconButton(
+                      tooltip: 'Tampilkan atau sembunyikan kata sandi',
                       icon: Icon(
                         _obscureConfirmPassword ? Icons.visibility_outlined : Icons.visibility_off_outlined,
                         size: 20,
@@ -281,17 +286,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    SizedBox(
-                      width: 22,
-                      height: 22,
-                      child: Checkbox(
-                        value: _agreeToTerms,
-                        activeColor: AppColors.primaryBrown,
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(4)),
-                        onChanged: (val) =>
-                            setState(() => _agreeToTerms = val ?? false),
-                      ),
+                    Checkbox(
+                      value: _agreeToTerms,
+                      activeColor: AppColors.primaryBrown,
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(4)),
+                      onChanged: (val) =>
+                          setState(() => _agreeToTerms = val ?? false),
                     ),
                     const SizedBox(width: 10),
                     const Expanded(
@@ -356,7 +357,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   children: [
                     const Text('Sudah punya akun? ',
                         style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
-                    GestureDetector(
+                    MinTapTarget(
+                      tooltip: 'Masuk di sini',
                       onTap: () => Navigator.pop(context),
                       child: const Text('Masuk di sini',
                           style: TextStyle(
