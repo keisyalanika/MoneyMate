@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../utils/theme.dart';
 import '../services/auth_provider.dart';
+import '../widgets/contact_support.dart';
 import 'password_success_modal.dart';
 
 class ResetPasswordScreen extends StatefulWidget {
@@ -159,12 +160,13 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: Container(
-          margin: const EdgeInsets.all(8),
+          margin: const EdgeInsets.all(4),
           decoration: const BoxDecoration(
             color: Colors.white,
             shape: BoxShape.circle,
           ),
           child: IconButton(
+            tooltip: 'Kembali',
             icon: const Icon(Icons.arrow_back,
                 color: AppColors.textDark, size: 18),
             onPressed: () => Navigator.pop(context),
@@ -247,6 +249,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                   size: 20,
                 ),
                 suffixIcon: IconButton(
+                  tooltip: 'Tampilkan atau sembunyikan kata sandi',
                   icon: Icon(
                     _obscureText1
                         ? Icons.visibility_off_outlined
@@ -396,6 +399,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                   size: 20,
                 ),
                 suffixIcon: IconButton(
+                  tooltip: 'Tampilkan atau sembunyikan kata sandi',
                   icon: Icon(
                     _obscureText2
                         ? Icons.visibility_off_outlined
@@ -492,21 +496,11 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
             const SizedBox(height: 20),
 
             // CS Help Link
-            Center(
-              child: RichText(
-                text: const TextSpan(
-                  style: TextStyle(fontSize: 12, color: AppColors.textMuted),
-                  children: [
-                    TextSpan(text: 'Butuh bantuan? '),
-                    TextSpan(
-                      text: 'Hubungi CS MoneyMate',
-                      style: TextStyle(
-                        color: AppColors.accentOrange,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
+            const Center(
+              child: SupportEmailLink(
+                prefix: 'Butuh bantuan? ',
+                linkText: 'Hubungi CS MoneyMate',
+                topic: 'Bantuan Reset Kata Sandi',
               ),
             ),
             const SizedBox(height: 24),

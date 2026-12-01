@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../services/auth_provider.dart';
 import '../utils/theme.dart';
 import '../widgets/user_avatar.dart';
+import '../widgets/accessible_touch.dart';
 
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key});
@@ -29,7 +30,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     super.initState();
     final auth = Provider.of<AuthProvider>(context, listen: false);
     _nameController = TextEditingController(text: auth.userName != 'Guest' ? auth.userName : '');
-    _nicknameController = TextEditingController(text: auth.userNickname != 'Guest' && auth.userNickname != 'Pengguna' ? auth.userNickname : '');
+    final hasNickname = auth.userNickname.isNotEmpty &&
+        auth.userNickname != 'Guest' &&
+        auth.userNickname != 'Pengguna' &&
+        auth.userNickname != auth.userName;
+    _nicknameController = TextEditingController(text: hasNickname ? auth.userNickname : '');
     _emailController = TextEditingController(text: auth.userEmail);
     _phoneController = TextEditingController(text: auth.userPhone);
   }
@@ -166,6 +171,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
+          tooltip: 'Kembali',
           icon: const Icon(Icons.arrow_back_ios_new_rounded,
               color: AppColors.primaryBrown, size: 20),
           onPressed: () => Navigator.pop(context),
@@ -205,9 +211,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           ),
                         ),
                       Positioned(
-                        bottom: 0,
-                        right: 0,
-                        child: GestureDetector(
+                        bottom: -6,
+                        right: -6,
+                        child: MinTapTarget(
+                          tooltip: 'Ganti foto profil',
                           onTap: _isUploadingAvatar ? null : _showAvatarOptions,
                           child: Container(
                             padding: const EdgeInsets.all(8),

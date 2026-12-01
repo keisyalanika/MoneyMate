@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../navigation/app_router.dart';
 import '../services/auth_provider.dart';
 import '../utils/theme.dart';
+import '../widgets/accessible_touch.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
@@ -99,12 +100,13 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: Container(
-          margin: const EdgeInsets.all(8),
+          margin: const EdgeInsets.all(4),
           decoration: const BoxDecoration(
             color: Colors.white,
             shape: BoxShape.circle,
           ),
           child: IconButton(
+            tooltip: 'Kembali',
             icon: const Icon(Icons.arrow_back,
                 color: AppColors.textDark, size: 18),
             onPressed: () => Navigator.pop(context),
@@ -369,7 +371,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   'Ingat kata sandi Anda? ',
                   style: TextStyle(color: AppColors.textMuted, fontSize: 13),
                 ),
-                GestureDetector(
+                MinTapTarget(
+                  tooltip: 'Masuk di sini',
                   onTap: () => Navigator.pop(context),
                   child: const Text(
                     'Masuk di sini',

@@ -48,11 +48,12 @@ class _AiChatScreenState extends State<AiChatScreen> {
       setState(() {
         _messages.add(
           _ChatMessageItem(
-            text: 'Halo $nickname! 👋 Aku asisten keuangan AI MoneyMate. Aku bisa:\n\n'
-                '🎯 Buatkan Goal tabungan langsung dari chat\n'
-                '📊 Audit pengeluaran & anggaran kamu\n'
-                '💡 Berikan tips keuangan personal\n\n'
-                'Coba tanya: "Buatkan goal beli laptop 10 juta 6 bulan"',
+            text: 'Halo $nickname! 👋 Aku Mate, asisten keuangan AI MoneyMate. Aku bisa:\n\n'
+                '💸 Catat transaksi dari obrolan\n'
+                '📊 Atur & cek budget\n'
+                '🎯 Buatkan goal tabungan\n'
+                '💡 Kasih tips keuangan personal\n\n'
+                'Coba tanya: "Budget makanan 200rb" atau "Makan siang 25rb".',
             isUser: false,
             time: now,
           ),
@@ -266,6 +267,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
+          tooltip: 'Kembali',
           icon: const Icon(Icons.arrow_back_ios_new, color: Color(0xFF2C1A14), size: 20),
           onPressed: () => Navigator.pop(context),
         ),
@@ -276,6 +278,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
         centerTitle: true,
         actions: [
           IconButton(
+            tooltip: 'Notifikasi',
             icon: const Icon(Icons.notifications_none, color: Color(0xFF2C1A14)),
             onPressed: () {
               Navigator.push(context, MaterialPageRoute(builder: (context) => const NotificationScreen()));
@@ -397,7 +400,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
           child: Icon(Icons.smart_toy_outlined, color: Color(0xFF8C381E), size: 20),
         ),
         const SizedBox(width: 12),
-        Expanded(
+        Flexible(
           child: Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
@@ -410,6 +413,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
               border: Border.all(color: const Color(0xFFF0EAE1)),
             ),
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(
@@ -431,45 +435,46 @@ class _AiChatScreenState extends State<AiChatScreen> {
   }
 
   Widget _buildUserMessage(String text, String time) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        const SizedBox(width: 40),
-        Expanded(
-          child: Container(
-            padding: const EdgeInsets.all(16),
-            decoration: const BoxDecoration(
-              color: Color(0xFF8C381E),
-              borderRadius: BorderRadius.only(
-                topLeft: Radius.circular(20),
-                topRight: Radius.circular(20),
-                bottomLeft: Radius.circular(20),
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  text,
-                  style: const TextStyle(fontSize: 13, color: Colors.white, height: 1.4),
-                ),
-                const SizedBox(height: 4),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      time,
-                      style: TextStyle(fontSize: 10, color: Colors.white.withOpacity(0.7)),
-                    ),
-                    const SizedBox(width: 4),
-                    Icon(Icons.done_all, size: 14, color: Colors.white.withOpacity(0.7)),
-                  ],
-                ),
-              ],
+    return Align(
+      alignment: Alignment.centerRight,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.of(context).size.width * 0.75,
+        ),
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: const BoxDecoration(
+            color: Color(0xFF8C381E),
+            borderRadius: BorderRadius.only(
+              topLeft: Radius.circular(20),
+              topRight: Radius.circular(20),
+              bottomLeft: Radius.circular(20),
             ),
           ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                text,
+                style: const TextStyle(fontSize: 13, color: Colors.white, height: 1.4),
+              ),
+              const SizedBox(height: 4),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    time,
+                    style: TextStyle(fontSize: 10, color: Colors.white.withOpacity(0.7)),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(Icons.done_all, size: 14, color: Colors.white.withOpacity(0.7)),
+                ],
+              ),
+            ],
+          ),
         ),
-      ],
+      ),
     );
   }
 
@@ -497,11 +502,13 @@ class _AiChatScreenState extends State<AiChatScreen> {
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
-                _buildSuggestionChip('Buatkan goal laptop 10 juta 6 bulan', Icons.laptop_mac_outlined),
+                _buildSuggestionChip('Buat budget makanan 200rb', Icons.pie_chart_outline),
                 const SizedBox(width: 8),
-                _buildSuggestionChip('Buat goal dana darurat 5 juta 4 bulan', Icons.shield_outlined),
+                _buildSuggestionChip('Catat makan siang 25rb', Icons.receipt_long_outlined),
                 const SizedBox(width: 8),
                 _buildSuggestionChip('Berapa sisa budget bulan ini?', Icons.account_balance_wallet_outlined),
+                const SizedBox(width: 8),
+                _buildSuggestionChip('Buat goal laptop 10 juta 6 bulan', Icons.laptop_mac_outlined),
                 const SizedBox(width: 8),
                 _buildSuggestionChip('Audit pengeluaran terbesar saya', Icons.analytics_outlined),
               ],
@@ -535,7 +542,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
                           decoration: const InputDecoration(
                             isDense: true,
                             contentPadding: EdgeInsets.symmetric(vertical: 12),
-                            hintText: 'Ketik atau "Buat goal..." untuk AI Goal...',
+                            hintText: 'Ketik pesan atau pilih saran...',
                             hintStyle: TextStyle(fontSize: 12, color: Color(0xFF8C827A)),
                             border: InputBorder.none,
                             enabledBorder: InputBorder.none,
@@ -548,12 +555,16 @@ class _AiChatScreenState extends State<AiChatScreen> {
                 ),
               ),
               const SizedBox(width: 12),
-              GestureDetector(
-                onTap: () => _sendMessage(),
-                child: const CircleAvatar(
-                  radius: 24,
-                  backgroundColor: Color(0xFF8C381E),
-                  child: Icon(Icons.send_rounded, color: Colors.white, size: 20),
+              Semantics(
+                button: true,
+                label: 'Kirim pesan',
+                child: GestureDetector(
+                  onTap: () => _sendMessage(),
+                  child: const CircleAvatar(
+                    radius: 24,
+                    backgroundColor: Color(0xFF8C381E),
+                    child: Icon(Icons.send_rounded, color: Colors.white, size: 20),
+                  ),
                 ),
               ),
             ],
@@ -568,6 +579,8 @@ class _AiChatScreenState extends State<AiChatScreen> {
     return GestureDetector(
       onTap: () => _sendMessage(text),
       child: Container(
+        constraints: const BoxConstraints(minHeight: 44),
+        alignment: Alignment.center,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
           color: Colors.white,

@@ -58,6 +58,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         actions: [
           IconButton(
+            tooltip: 'Muat ulang',
             icon: const Icon(Icons.refresh, color: Colors.white),
             onPressed: _loadData,
           )

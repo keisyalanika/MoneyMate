@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../data/faq_data.dart';
 import '../utils/theme.dart';
+import '../widgets/accessible_touch.dart';
+import '../widgets/contact_support.dart';
 
 class HelpCenterScreen extends StatefulWidget {
   const HelpCenterScreen({super.key});
@@ -54,6 +56,7 @@ class _HelpCenterScreenState extends State<HelpCenterScreen> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
+          tooltip: 'Kembali',
           icon: const Icon(Icons.arrow_back_ios_new_rounded,
               color: AppColors.primaryBrown, size: 20),
           onPressed: () => Navigator.pop(context),
@@ -77,6 +80,7 @@ class _HelpCenterScreenState extends State<HelpCenterScreen> {
                       color: AppColors.primaryBrown, size: 22),
                   suffixIcon: _searchQuery.isNotEmpty
                       ? IconButton(
+                          tooltip: 'Hapus pencarian',
                           icon: const Icon(Icons.clear, size: 18),
                           onPressed: () {
                             _searchController.clear();
@@ -98,7 +102,7 @@ class _HelpCenterScreenState extends State<HelpCenterScreen> {
             // ── Filter chip kategori ─────────────────────────────
             const SizedBox(height: 14),
             SizedBox(
-              height: 36,
+              height: 44,
               child: ListView.separated(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 scrollDirection: Axis.horizontal,
@@ -176,6 +180,14 @@ class _HelpCenterScreenState extends State<HelpCenterScreen> {
                       itemBuilder: (context, index) =>
                           _buildFaqTile(filtered[index]),
                     ),
+            ),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 4, 20, 12),
+              child: SupportEmailLink(
+                prefix: 'Masih butuh bantuan? ',
+                linkText: 'Email CS MoneyMate',
+                topic: 'Bantuan Aplikasi',
+              ),
             ),
           ],
         ),
@@ -268,7 +280,8 @@ class _HelpCenterScreenState extends State<HelpCenterScreen> {
               ),
             ),
             const SizedBox(height: 12),
-            GestureDetector(
+            MinTapTarget(
+              tooltip: 'Reset filter',
               onTap: () {
                 _searchController.clear();
                 setState(() {

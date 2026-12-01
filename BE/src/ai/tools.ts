@@ -3,7 +3,7 @@ import { budgetService, goalService, summaryService, transactionService, walletS
 import { aiChatRepository } from "../repositories/AiChatRepository";
 import { categoryRepository } from "../repositories";
 import { AppError } from "../errors/AppError";
-import type { TransactionType } from "../types";
+import type { Category, TransactionType } from "../types";
 
 export const WRITE_TOOLS = new Set([
   "propose_transaction",
@@ -53,6 +53,21 @@ export const TOOL_DECLARATIONS: any[] = [
     },
   },
   {
+    name: "get_categories",
+    description:
+      "Daftar kategori transaksi yang tersedia (id, nama, tipe). Pakai ini untuk memastikan nama kategori yang benar sebelum mengusulkan transaksi atau budget. Jangan menebak ID kategori.",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        type: {
+          type: Type.STRING,
+          enum: ["expense", "income"],
+          description: "Filter tipe kategori (opsional)",
+        },
+      },
+    },
+  },
+  {
     name: "propose_transaction",
     description: "Usulkan pencatatan transaksi. Tidak menyimpan sebelum dikonfirmasi pengguna.",
     parameters: {
@@ -96,16 +111,18 @@ export const TOOL_DECLARATIONS: any[] = [
   },
   {
     name: "propose_budget",
-    description: "Usulkan pembuatan/perubahan budget bulanan kategori. Tidak menyimpan sebelum dikonfirmasi.",
+    description:
+      "Usulkan pembuatan/perubahan budget bulanan kategori. Tidak menyimpan sebelum dikonfirmasi pengguna. Gunakan category_name (nama kategori), bukan ID; panggil get_categories bila perlu memastikan nama kategori.",
     parameters: {
       type: Type.OBJECT,
       properties: {
-        category_id: { type: Type.NUMBER },
-        amount: { type: Type.NUMBER },
-        month: { type: Type.NUMBER },
-        year: { type: Type.NUMBER },
+        category_id: { type: Type.NUMBER, description: "ID kategori (opsional jika category_name diisi)" },
+        category_name: { type: Type.STRING, description: "Nama kategori, contoh: Makanan & Minuman" },
+        amount: { type: Type.NUMBER, description: "Nominal budget rupiah" },
+        month: { type: Type.NUMBER, description: "Bulan 1-12 (default bulan ini)" },
+        year: { type: Type.NUMBER, description: "Tahun (default tahun ini)" },
       },
-      required: ["category_id", "amount"],
+      required: ["amount"],
     },
   },
 ];
@@ -115,6 +132,105 @@ function numberArg(value: unknown): number | undefined {
   return Number.isFinite(parsed) ? parsed : undefined;
 }
 
+/**
+ * Catatan transaksi dari AI sebaiknya ringkas. Jika isinya masih berupa prompt
+ * mentah pengguna (mis. "coba catat dong ..."), jangan disimpan apa adanya.
+ */
+const NOTE_PROMPT_PATTERN = /\b(coba|tolong|mohon|bantu|catat|catet|catatkan|please|dong)\b/i;
+
+function summarizeTransactionNote(raw: unknown): string | undefined {
+  const text = String(raw ?? "").replace(/\s+/g, " ").trim();
+  if (!text) return undefined;
+  if (text.length > 60) return undefined;
+  if (NOTE_PROMPT_PATTERN.test(text)) return undefined;
+  return text;
+}
+
+/**
+ * Cari category_id dari category_name. Model bahasa tidak boleh menebak ID,
+ * jadi pencocokan dilakukan di server memakai kategori yang benar-benar ada.
+ */
+async function resolveCategoryId(
+  args: Record<string, unknown>,
+  type: TransactionType
+): Promise<number | undefined> {
+  const directId = numberArg(args.category_id);
+  if (directId) return directId;
+
+  const categoryName = String(args.category_name ?? "").trim();
+  if (!categoryName) return undefined;
+
+  const list = await categoryRepository.findAll(type);
+  if (list.length === 0) return undefined;
+
+  const lowered = categoryName.toLowerCase();
+  const exact = list.find((item) => item.name.toLowerCase() === lowered);
+  if (exact) return exact.id;
+
+  const partial =
+    list.find((item) => item.name.toLowerCase().includes(lowered)) ??
+    list.find((item) => lowered.includes(item.name.toLowerCase()));
+  if (partial) return partial.id;
+
+  const token = list.find((item) =>
+    item.name
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .some((part) => part.length > 2 && lowered.includes(part))
+  );
+  if (token) return token.id;
+
+  const fallback = list.find((item) => item.name.toLowerCase().includes("lain"));
+  return (fallback ?? list[0]).id;
+}
+
+const CATEGORY_SYNONYMS: Record<string, string[]> = {
+  makanan: ["makan", "minum", "kopi", "jajan", "kantin", "resto"],
+  transportasi: ["transport", "ojek", "bensin", "bus", "grab", "gojek", "parkir"],
+  belanja: ["belanja", "supermarket", "baju", "sepatu"],
+  tagihan: ["tagihan", "listrik", "kuota", "internet", "air"],
+  pendidikan: ["pendidikan", "buku", "kursus", "kuliah", "sekolah"],
+  hiburan: ["hiburan", "nonton", "game", "musik", "streaming"],
+  kesehatan: ["kesehatan", "obat", "dokter", "medis"],
+  laundry: ["laundry", "cuci"],
+  gaji: ["gaji", "upah", "honor"],
+  freelance: ["freelance", "proyek"],
+  beasiswa: ["beasiswa"],
+  investasi: ["investasi", "saham", "reksadana"],
+};
+
+function matchCategoryFromText(text: string, list: Category[]): Category | undefined {
+  const lowered = text.toLowerCase();
+
+  for (const category of list) {
+    const name = category.name.toLowerCase();
+    for (const [target, words] of Object.entries(CATEGORY_SYNONYMS)) {
+      if (name.includes(target) && words.some((word) => lowered.includes(word))) {
+        return category;
+      }
+    }
+  }
+
+  const direct = list.find((category) => lowered.includes(category.name.toLowerCase()));
+  if (direct) return direct;
+
+  return list.find((category) =>
+    category.name
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .some((token) => token.length > 2 && lowered.includes(token))
+  );
+}
+
+/** Cari kategori yang disebut eksplisit oleh pengguna (tanpa fallback). */
+export async function findExplicitCategoryName(
+  text: string,
+  type: TransactionType = "expense"
+): Promise<string | undefined> {
+  const list = await categoryRepository.findAll(type);
+  return matchCategoryFromText(text, list)?.name;
+}
+
 /** Tebak nama kategori dari teks bebas, memakai kategori yang benar-benar ada di DB. */
 export async function guessCategoryName(
   text: string,
@@ -122,40 +238,8 @@ export async function guessCategoryName(
 ): Promise<string | undefined> {
   const list = await categoryRepository.findAll(type);
   if (list.length === 0) return undefined;
-
-  const lowered = text.toLowerCase();
-  const synonyms: Record<string, string[]> = {
-    makanan: ["makan", "minum", "kopi", "jajan", "kantin", "resto"],
-    transportasi: ["transport", "ojek", "bensin", "bus", "grab", "gojek", "parkir"],
-    belanja: ["belanja", "supermarket", "baju", "sepatu"],
-    tagihan: ["tagihan", "listrik", "kuota", "internet", "air"],
-    pendidikan: ["pendidikan", "buku", "kursus", "kuliah", "sekolah"],
-    hiburan: ["hiburan", "nonton", "game", "musik", "streaming"],
-    kesehatan: ["kesehatan", "obat", "dokter", "medis"],
-    laundry: ["laundry", "cuci"],
-    gaji: ["gaji", "upah", "honor"],
-    freelance: ["freelance", "proyek"],
-    beasiswa: ["beasiswa"],
-    investasi: ["investasi", "saham", "reksadana"],
-  };
-
-  for (const category of list) {
-    const name = category.name.toLowerCase();
-    for (const [target, words] of Object.entries(synonyms)) {
-      if (name.includes(target) && words.some((word) => lowered.includes(word))) {
-        return category.name;
-      }
-    }
-  }
-
-  const tokenMatch = list.find((category) =>
-    category.name
-      .toLowerCase()
-      .split(/[^a-z0-9]+/)
-      .some((token) => token.length > 2 && lowered.includes(token))
-  );
-  if (tokenMatch) return tokenMatch.name;
-
+  const matched = matchCategoryFromText(text, list);
+  if (matched) return matched.name;
   const fallback = list.find((category) => category.name.toLowerCase().includes("lain"));
   return (fallback ?? list[0]).name;
 }
@@ -247,6 +331,22 @@ export async function executeReadTool(
         .map(([category, total]) => ({ category, total }));
     }
 
+    case "get_categories": {
+      const requested = String(args.type ?? "").toLowerCase();
+      const types: TransactionType[] =
+        requested === "income" || requested === "expense"
+          ? [requested as TransactionType]
+          : ["expense", "income"];
+      const result: Array<{ id: number; name: string; type: TransactionType }> = [];
+      for (const type of types) {
+        const list = await categoryRepository.findAll(type);
+        for (const category of list) {
+          result.push({ id: category.id, name: category.name, type });
+        }
+      }
+      return result;
+    }
+
     default:
       throw AppError.badRequest(`Tool tidak dikenal: ${name}`, "UNKNOWN_TOOL");
   }
@@ -267,18 +367,7 @@ export async function executeWriteTool(
       throw AppError.badRequest("Tipe transaksi harus income atau expense.", "INVALID_TYPE");
     }
 
-    let categoryId = numberArg(args.category_id);
-    const categoryName = String(args.category_name ?? "").trim();
-
-    if (!categoryId && categoryName) {
-      const list = await categoryRepository.findAll(type as TransactionType);
-      const match = list.find((item) =>
-        item.name.toLowerCase().includes(categoryName.toLowerCase())
-      ) ?? list.find((item) =>
-        categoryName.toLowerCase().includes(item.name.toLowerCase())
-      );
-      categoryId = match?.id;
-    }
+    let categoryId = await resolveCategoryId(args, type as TransactionType);
 
     if (!categoryId) {
       throw AppError.badRequest(
@@ -290,6 +379,16 @@ export async function executeWriteTool(
     payload.category_id = categoryId;
     payload.type = type as TransactionType;
     payload.date = String(args.date ?? new Date().toISOString().slice(0, 10));
+    payload.category_name =
+      (await categoryRepository.findById(categoryId))?.name ??
+      String(args.category_name ?? "");
+
+    const note = summarizeTransactionNote(args.note);
+    if (note) {
+      payload.note = note;
+    } else {
+      delete payload.note;
+    }
   }
 
   if (name === "propose_goal") {
@@ -320,14 +419,19 @@ export async function executeWriteTool(
 
   if (name === "propose_budget") {
     const amount = numberArg(args.amount);
-    const categoryId = numberArg(args.category_id);
-    const now = new Date();
     if (!amount || amount <= 0) throw AppError.badRequest("Nominal budget tidak valid.", "INVALID_AMOUNT");
-    if (!categoryId) throw AppError.badRequest("Kategori budget belum dipilih.", "INVALID_CATEGORY");
+    const categoryId = await resolveCategoryId(args, "expense");
+    if (!categoryId) {
+      throw AppError.badRequest("Kategori budget belum dipilih.", "INVALID_CATEGORY");
+    }
+    const now = new Date();
     payload.amount = amount;
     payload.category_id = categoryId;
     payload.month = numberArg(args.month) ?? now.getMonth() + 1;
     payload.year = numberArg(args.year) ?? now.getFullYear();
+    payload.category_name =
+      (await categoryRepository.findById(categoryId))?.name ??
+      String(args.category_name ?? "");
   }
 
   return aiChatRepository.createProposal(userId, name, payload);

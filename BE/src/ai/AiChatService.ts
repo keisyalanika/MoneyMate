@@ -1,6 +1,6 @@
 import { aiChatRepository, type ProposalRecord } from "../repositories/AiChatRepository";
 import { isGeminiEnabled, runGemini } from "./GeminiProvider";
-import { WRITE_TOOLS, executeReadTool, executeWriteTool, guessCategoryName } from "./tools";
+import { WRITE_TOOLS, executeReadTool, executeWriteTool, findExplicitCategoryName, guessCategoryName } from "./tools";
 import { AppError } from "../errors/AppError";
 import { validatePromptSecurity, anonymizePromptData } from "./security";
 import { parseAiResponse, buildAiResponse, type AiResponse } from "./schema";
@@ -9,6 +9,27 @@ import { budgetService, goalService, transactionService } from "../services";
 const RATE_LIMIT = 20;
 const RATE_WINDOW_MS = 60 * 60 * 1000;
 const buckets = new Map<number, number[]>();
+
+interface MockPendingIntent {
+  kind: "budget";
+  amount?: number;
+  categoryName?: string;
+  updatedAt: number;
+}
+
+interface PendingBudgetAction {
+  args: Record<string, unknown>;
+  updatedAt: number;
+}
+
+const PENDING_TTL_MS = 10 * 60 * 1000;
+const pendingMockIntents = new Map<number, MockPendingIntent>();
+const pendingBudgetActions = new Map<number, PendingBudgetAction>();
+
+const AFFIRM_PATTERN =
+  /^(ya|iya|y|yap|yoi|ok|oke|okay|okey|boleh|setuju|siap|sip|betul|benar|buat|buatkan|bikin|gas|lanjut|silakan|mau|yes)\b/i;
+const NEGATIVE_PATTERN =
+  /^(tidak|nggak|gak|ga|jangan|batal|belum|no|nope|skip|engga)\b/i;
 
 function checkRateLimit(userId: number) {
   const now = Date.now();
@@ -104,6 +125,13 @@ function formatRupiah(value: number) {
   return `Rp ${value.toLocaleString("id-ID")}`;
 }
 
+function describeBudgetRecommendation(args: Record<string, unknown>): string {
+  const amount = Number(args.amount);
+  const category = String(args.category_name ?? "").trim();
+  const target = category ? `budget ${category}` : "budget";
+  return `Rekomendasiku: ${target} sekitar ${formatRupiah(amount)} untuk bulan ini.`;
+}
+
 function describeProposal(proposal: ProposalRecord): string {
   const payload = proposal.payload;
 
@@ -173,16 +201,98 @@ export class AiChatService {
     let reply = "";
     let model = "mock";
     let structured: AiResponse | null = null;
+    let pendingHandled = false;
 
-    if (isGeminiEnabled()) {
+    // Tahap konfirmasi percakapan: usulan budget baru ditampilkan setelah user setuju.
+    const storedPending = pendingBudgetActions.get(conversationId);
+    if (storedPending && Date.now() - storedPending.updatedAt >= PENDING_TTL_MS) {
+      pendingBudgetActions.delete(conversationId);
+    }
+    if (storedPending && Date.now() - storedPending.updatedAt < PENDING_TTL_MS) {
+      const trimmed = message.trim();
+      const statedAmount = parseAmount(message);
+      const pendingAmount = Number(storedPending.args.amount);
+      const amountChanged =
+        statedAmount !== null &&
+        Number.isFinite(pendingAmount) &&
+        statedAmount !== pendingAmount;
+
+      if (AFFIRM_PATTERN.test(trimmed) && !amountChanged) {
+        pendingBudgetActions.delete(conversationId);
+        try {
+          const proposal = await executeWriteTool("propose_budget", userId, storedPending.args);
+          proposals.push(proposal);
+          reply = "Siap! Ini usulan budget-nya. Silakan konfirmasi di kartu bawah ya.";
+        } catch {
+          reply = "Maaf, budget itu belum bisa dibuat. Coba sebutkan kategori dan nominalnya lagi ya.";
+        }
+        pendingHandled = true;
+      } else if (NEGATIVE_PATTERN.test(trimmed)) {
+        pendingBudgetActions.delete(conversationId);
+        reply = "Oke, budget tidak jadi dibuat. Kalau mau diubah kategori atau nominalnya, bilang saja ya.";
+        pendingHandled = true;
+      } else {
+        pendingBudgetActions.delete(conversationId);
+      }
+    }
+
+    if (!pendingHandled && isGeminiEnabled()) {
       const started = Date.now();
+      let deferredBudgetArgs: Record<string, unknown> | null = null;
       try {
         const result = await runGemini({
           history: history.map((row) => ({ role: row.role, content: row.content })),
           message: safeMessage,
           onToolCall: async (name, args) => {
+            const finalArgs: Record<string, unknown> = { ...args };
+
+            // Jaga agar nominal budget tidak diubah/dikonversi oleh model.
+            if (name === "propose_budget") {
+              const lastUserWithAmount = [...history]
+                .reverse()
+                .find(
+                  (row) =>
+                    row.role === "user" && parseAmount(row.content) !== null
+                );
+              const referenceAmount = lastUserWithAmount
+                ? parseAmount(lastUserWithAmount.content)
+                : null;
+              const statedAmount = parseAmount(message) ?? referenceAmount;
+              if (statedAmount && Number(finalArgs.amount) !== statedAmount) {
+                finalArgs.amount = statedAmount;
+              }
+
+              const lastAssistant = [...history]
+                .reverse()
+                .find((row) => row.role === "assistant");
+              const awaitingConfirmation = Boolean(
+                lastAssistant &&
+                  lastAssistant.content.includes("?") &&
+                  /(buat|buatkan|rekomendasi|budget)/i.test(lastAssistant.content)
+              );
+              const userConfirmed =
+                awaitingConfirmation && AFFIRM_PATTERN.test(message.trim());
+
+              if (!userConfirmed) {
+                // Jangan langsung buat usulan: tanya dulu ke pengguna.
+                pendingBudgetActions.set(conversationId, {
+                  args: finalArgs,
+                  updatedAt: Date.now(),
+                });
+                deferredBudgetArgs = finalArgs;
+                return {
+                  proposal_created: false,
+                  deferred: true,
+                  instruction:
+                    "Usulan budget BELUM dibuat. Beri jawaban/rekomendasi singkat lalu tanyakan apakah pengguna mau dibuatkan budget ini. Jangan bilang sudah tersimpan/dibuat.",
+                };
+              }
+
+              pendingBudgetActions.delete(conversationId);
+            }
+
             if (WRITE_TOOLS.has(name)) {
-              const proposal = await executeWriteTool(name, userId, args);
+              const proposal = await executeWriteTool(name, userId, finalArgs);
               proposals.push(proposal);
               return {
                 proposal_created: true,
@@ -190,13 +300,21 @@ export class AiChatService {
                 summary: describeProposal(proposal),
               };
             }
-            return executeReadTool(name, userId, args);
+            return executeReadTool(name, userId, finalArgs);
           },
         });
         model = result.model;
         // Validasi OUTPUT SCHEMA AI (JSON) sebelum disimpan.
         structured = parseAiResponse(result.text);
         reply = structured.reply;
+
+        if (deferredBudgetArgs) {
+          // Selalu pakai nominal yang benar-benar akan diusulkan agar teks AI
+          // dan kartu konfirmasi tidak berbeda.
+          const recommendation = describeBudgetRecommendation(deferredBudgetArgs);
+          reply = `${recommendation} Mau aku buatkan budget sesuai rekomendasi ini?`;
+        }
+
         await this.repo.logUsage({
           userId,
           model,
@@ -207,8 +325,11 @@ export class AiChatService {
       }
     }
 
-    if (!reply) {
-      reply = await this.mockReply(userId, message, proposals);
+    if (!reply && !pendingHandled) {
+      reply = await this.mockReply(userId, message, proposals, {
+        conversationId,
+        history: history.map((row) => ({ role: row.role, content: row.content })),
+      });
     }
 
     if (!reply && proposals.length > 0) reply = describeProposal(proposals[0]);
@@ -216,7 +337,10 @@ export class AiChatService {
     // Pastikan semua pesan asisten tersimpan sebagai JSON tervalidasi.
     const finalResponse = buildAiResponse({
       reply,
-      action: structured?.action ?? proposalAction(proposals),
+      action:
+        proposals.length > 0
+          ? (structured?.action ?? proposalAction(proposals))
+          : "none",
       confidence: structured?.confidence ?? "medium",
     });
 
@@ -243,35 +367,147 @@ export class AiChatService {
   private async mockReply(
     userId: number,
     message: string,
-    proposals: ProposalRecord[]
+    proposals: ProposalRecord[],
+    ctx?: {
+      conversationId: number;
+      history: Array<{ role: string; content: string }>;
+    }
   ): Promise<string> {
     const text = message.toLowerCase();
     const amount = parseAmount(message);
-    const wantsGoal = /goal|target|nabung|tabung/.test(text);
+    const conversationId = ctx?.conversationId;
 
-    const wantsTransaction =
-      amount !== null &&
-      !wantsGoal &&
-      /catat|pengeluaran|pemasukan|beli|bayar|gaji|masuk|makan|minum|kopi|jajan|transport|ojek|bensin|belanja|tagihan|nonton|obat|kantin/.test(
-        text
-      );
-    const wantsBudget = /budget|anggaran/.test(text);
+    const activePending =
+      conversationId != null ? pendingMockIntents.get(conversationId) : undefined;
+    const pending =
+      activePending && Date.now() - activePending.updatedAt < PENDING_TTL_MS
+        ? activePending
+        : undefined;
+    if (activePending && !pending && conversationId != null) {
+      pendingMockIntents.delete(conversationId);
+    }
 
-    if (wantsGoal && amount) {
-      try {
-        const proposal = await executeWriteTool("propose_goal", userId, {
-          title: extractGoalTitle(message),
-          target_amount: amount,
-          deadline: parseGoalDeadline(message),
+    const savePending = (intent: Omit<MockPendingIntent, "updatedAt">) => {
+      if (conversationId != null) {
+        pendingMockIntents.set(conversationId, { ...intent, updatedAt: Date.now() });
+      }
+    };
+    const clearPending = () => {
+      if (conversationId != null) pendingMockIntents.delete(conversationId);
+    };
+
+    // Tawarkan rekomendasi dulu; usulan baru dibuat setelah pengguna setuju.
+    const offerBudgetConfirmation = async (
+      amountValue: number,
+      categoryName: string
+    ): Promise<string> => {
+      const budgetArgs = { amount: amountValue, category_name: categoryName };
+      if (conversationId != null) {
+        pendingBudgetActions.set(conversationId, {
+          args: budgetArgs,
+          updatedAt: Date.now(),
         });
-        proposals.push(proposal);
-        return describeProposal(proposal);
+        return `${describeBudgetRecommendation(budgetArgs)} Mau aku buatkan budget sesuai rekomendasi ini?`;
+      }
+      const proposal = await executeWriteTool("propose_budget", userId, budgetArgs);
+      proposals.push(proposal);
+      return describeProposal(proposal);
+    };
+
+    // Lanjutan percakapan: lengkapi data budget yang sebelumnya ditanyakan.
+    if (pending?.kind === "budget") {
+      const categoryName =
+        pending.categoryName ?? (await findExplicitCategoryName(message, "expense"));
+      const resolvedAmount = pending.amount ?? amount ?? undefined;
+
+      if (!resolvedAmount) {
+        savePending({ kind: "budget", categoryName });
+        return "Oke, budget-nya berapa ya? Contoh: 200rb.";
+      }
+
+      if (!categoryName) {
+        savePending({ kind: "budget", amount: resolvedAmount });
+        return `Budget ${formatRupiah(resolvedAmount)} untuk kategori apa? Contoh: Makanan & Minuman, Transportasi, atau Belanja.`;
+      }
+
+      try {
+        clearPending();
+        return await offerBudgetConfirmation(resolvedAmount, categoryName);
       } catch {
-        return "Target goal-nya belum jelas. Sebutkan nama target dan nominalnya ya.";
+        clearPending();
+        return "Aku belum bisa membuat budget itu. Coba sebutkan kategori dan nominalnya lagi ya.";
       }
     }
 
+    const wantsBudget = /budget|anggaran/.test(text);
+    const budgetCreate = /buat|bikin|atur|set|pasang|tambah|tetapkan|rencanakan|kasih/.test(text);
+    const wantsGoal = /goal|target|nabung|tabung/.test(text);
+    const wantsTransaction =
+      /catat|pengeluaran|pemasukan|beli|bayar|gaji|masuk|makan|minum|kopi|jajan|transport|ojek|bensin|belanja|tagihan|nonton|obat|kantin/.test(
+        text
+      ) && !wantsGoal && !wantsBudget;
+
+    if (wantsBudget && (budgetCreate || amount !== null)) {
+      const categoryName = await findExplicitCategoryName(message, "expense");
+
+      if (amount !== null && categoryName) {
+        try {
+          return await offerBudgetConfirmation(amount, categoryName);
+        } catch {
+          return "Aku belum bisa membuat budget itu. Coba sebutkan kategori dan nominalnya lagi ya.";
+        }
+      }
+
+      if (amount !== null && !categoryName) {
+        savePending({ kind: "budget", amount });
+        return `Budget ${formatRupiah(amount)} untuk kategori apa? Contoh: Makanan & Minuman, Transportasi, atau Belanja.`;
+      }
+
+      if (amount === null && categoryName) {
+        savePending({ kind: "budget", categoryName });
+        return `Berapa nominal budget untuk ${categoryName}? Contoh: 200rb.`;
+      }
+
+      savePending({ kind: "budget" });
+      return "Boleh! Budget untuk kategori apa dan berapa nominalnya? Contoh: \"budget makanan 200rb\".";
+    }
+
+    if (wantsBudget) {
+      const budgets = (await executeReadTool("get_budgets", userId, {})) as any[];
+      if (!budgets.length) {
+        return "Kamu belum punya budget bulan ini. Mau aku bantu buat? Sebutkan kategori dan nominalnya ya.";
+      }
+      const lines = budgets
+        .slice(0, 4)
+        .map(
+          (item) =>
+            `• ${item.category}: ${formatRupiah(item.spent)} / ${formatRupiah(item.amount)} (${item.percentage}%)`
+        )
+        .join("\n");
+      return `Ini budget kamu bulan ini:\n${lines}\n\nMau atur budget baru? Sebutkan kategori dan nominalnya.`;
+    }
+
+    if (wantsGoal) {
+      if (amount !== null) {
+        try {
+          const proposal = await executeWriteTool("propose_goal", userId, {
+            title: extractGoalTitle(message),
+            target_amount: amount,
+            deadline: parseGoalDeadline(message),
+          });
+          proposals.push(proposal);
+          return describeProposal(proposal);
+        } catch {
+          return "Target goal-nya belum jelas. Sebutkan nama target dan nominalnya ya.";
+        }
+      }
+      return "Boleh! Goal-nya untuk apa dan target nominalnya berapa? Contoh: \"goal laptop 8 juta\".";
+    }
+
     if (wantsTransaction) {
+      if (amount === null) {
+        return "Siap, transaksinya berapa nominalnya? Contoh: \"makan siang 25rb\".";
+      }
       const type = /pemasukan|gaji|masuk|terima/.test(text) ? "income" : "expense";
       try {
         const categoryName = await guessCategoryName(message, type);
@@ -279,23 +515,37 @@ export class AiChatService {
           type,
           amount,
           category_name: categoryName,
-          note: message.slice(0, 80),
         });
         proposals.push(proposal);
         return describeProposal(proposal);
       } catch {
-        return "Nominalnya kurang jelas. Bisa sebutkan angkanya, misal “makan siang 25rb”?";
+        return "Nominal atau kategorinya belum jelas. Bisa sebutkan lagi, misal “makan siang 25rb”?";
       }
     }
 
-    if (wantsBudget) {
-      const budgets = (await executeReadTool("get_budgets", userId, {})) as any[];
-      if (!budgets.length) return "Kamu belum punya budget. Mau saya bantu buatkan?";
-      const lines = budgets
-        .slice(0, 4)
-        .map((item) => `• ${item.category}: ${formatRupiah(item.spent)} / ${formatRupiah(item.amount)} (${item.percentage}%)`)
+    if (/kategori terbesar|paling besar|paling boros|top kategori|boros apa/.test(text)) {
+      const rows = (await executeReadTool("get_top_categories", userId, {
+        days: 30,
+      })) as any[];
+      if (!rows.length) return "Belum ada pengeluaran tercatat dalam 30 hari terakhir.";
+      const lines = rows
+        .slice(0, 5)
+        .map((item, index) => `${index + 1}. ${item.category}: ${formatRupiah(item.total)}`)
         .join("\n");
-      return `Ini budget kamu bulan ini:\n${lines}`;
+      return `Kategori pengeluaran terbesar kamu 30 hari terakhir:\n${lines}\n\nMau aku bantu atur budget untuk salah satunya?`;
+    }
+
+    if (/goal|target/.test(text) && /lihat|daftar|status|progres|progress/.test(text)) {
+      const goals = (await executeReadTool("get_goals", userId, {})) as any[];
+      if (!goals.length) return "Kamu belum punya goal. Mau aku bantu buatkan? Contoh: \"goal laptop 8 juta\".";
+      const lines = goals
+        .slice(0, 5)
+        .map(
+          (item) =>
+            `• ${item.title}: ${formatRupiah(item.current)} / ${formatRupiah(item.target)}${item.completed ? " (selesai)" : ""}`
+        )
+        .join("\n");
+      return `Progres goal kamu:\n${lines}`;
     }
 
     if (/saldo|ringkasan|berapa|sisa|pengeluaran|pemasukan/.test(text)) {
@@ -304,16 +554,21 @@ export class AiChatService {
         `Saldo kamu saat ini ${formatRupiah(summary.total_balance)}.`,
         `Pemasukan ${formatRupiah(summary.total_income)}, pengeluaran ${formatRupiah(summary.total_expense)}.`,
         `Budget aktif: ${summary.active_budgets}, goal aktif: ${summary.active_goals}.`,
-        "Mau lihat detail transaksi atau kategori terbesar?",
+        "Mau lihat kategori terbesar atau atur budget?",
       ].join("\n");
+    }
+
+    if (/^(ya|iya|ok|oke|boleh|lanjut|siap)\b/.test(text)) {
+      return "Siap! Mau lanjut apa nih: catat transaksi, atur budget, atau cek goal?";
     }
 
     return [
       "Halo! Aku Mate, asisten keuanganmu.",
       "Aku bisa bantu:",
       "• mencatat transaksi (contoh: “makan siang 25rb”)",
+      "• mengatur budget (contoh: “budget makanan 200rb”)",
       "• membuat goal (contoh: “goal laptop 8 juta”)",
-      "• cek budget dan ringkasan keuangan",
+      "• cek saldo, budget, dan kategori paling boros",
       "Mau mulai dari mana?",
     ].join("\n");
   }

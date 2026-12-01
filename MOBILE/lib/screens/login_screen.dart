@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../navigation/app_router.dart';
 import '../services/auth_provider.dart';
 import '../utils/theme.dart';
+import '../widgets/accessible_touch.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -203,7 +204,6 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ),
             IconButton(
-              visualDensity: VisualDensity.compact,
               tooltip: 'Salin $label',
               icon: const Icon(Icons.copy_rounded, size: 16),
               onPressed: () {
@@ -326,7 +326,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                     style: const TextStyle(color: AppColors.errorText, fontSize: 12, fontWeight: FontWeight.w500),
                                   ),
                                 ),
-                                GestureDetector(
+                                MinTapTarget(
+                                  tooltip: 'Tutup pesan error',
                                   onTap: () => setState(() => _errorMessage = null),
                                   child: const Icon(Icons.close, color: AppColors.errorText, size: 16),
                                 ),
@@ -393,6 +394,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             hintStyle: const TextStyle(fontSize: 13, color: AppColors.textMuted),
                             prefixIcon: const Icon(Icons.lock_outline, size: 20, color: AppColors.textMuted),
                             suffixIcon: IconButton(
+                              tooltip: 'Tampilkan atau sembunyikan kata sandi',
                               icon: Icon(
                                   _obscurePassword
                                       ? Icons.visibility_outlined
@@ -425,7 +427,8 @@ class _LoginScreenState extends State<LoginScreen> {
                           child: TextButton(
                             onPressed: () => Navigator.pushNamed(
                                 context, AppRouter.forgotPassword),
-                            style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                            style: accessibleTextButtonStyle(
+                                foregroundColor: AppColors.accentOrange),
                             child: const Text(
                               'Lupa kata sandi?',
                               style: TextStyle(
@@ -546,7 +549,8 @@ class _LoginScreenState extends State<LoginScreen> {
                             const Text('Belum punya akun? ',
                                 style: TextStyle(
                                     fontSize: 12, color: AppColors.textMuted)),
-                            GestureDetector(
+                            MinTapTarget(
+                              tooltip: 'Daftar sekarang',
                               onTap: () => Navigator.pushNamed(
                                   context, AppRouter.register),
                               child: const Text(

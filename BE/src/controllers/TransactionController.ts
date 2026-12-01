@@ -108,8 +108,12 @@ export class TransactionController {
   });
 
   // ---- DELETE transaction ----
-  removeTransaction = asyncHandler(async (req: Request, res: Response) => {
-    const deleted = await this.transactions.deleteTransaction(Number(req.params.id));
+  removeTransaction = asyncHandler(async (req: AuthRequest, res: Response) => {
+    const userId = req.user!.role === 'admin' ? undefined : req.user!.id;
+    const deleted = await this.transactions.deleteTransaction(
+      Number(req.params.id),
+      userId
+    );
     if (!deleted) {
       throw AppError.notFound('Transaction not found', 'TRANSACTION_NOT_FOUND');
     }

@@ -5,6 +5,7 @@ import '../services/draft_goal_service.dart';
 import 'add_goal_screen.dart';
 import 'goal_detail_screen.dart';
 import 'notification_screen.dart';
+import '../widgets/accessible_touch.dart';
 
 class GoalsScreen extends StatefulWidget {
   const GoalsScreen({super.key});
@@ -153,6 +154,7 @@ class _GoalsScreenState extends State<GoalsScreen> {
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
+          tooltip: 'Kembali',
           icon: const Icon(Icons.arrow_back, color: AppColors.textDark),
           onPressed: () => Navigator.pop(context),
         ),
@@ -180,6 +182,7 @@ class _GoalsScreenState extends State<GoalsScreen> {
               border: Border.all(color: const Color(0xFFEBE6DF)),
             ),
             child: IconButton(
+              tooltip: 'Muat ulang',
               icon: const Icon(Icons.refresh, color: AppColors.textDark, size: 20),
               onPressed: _loadGoals,
             ),
@@ -191,6 +194,7 @@ class _GoalsScreenState extends State<GoalsScreen> {
               border: Border.all(color: const Color(0xFFEBE6DF)),
             ),
             child: IconButton(
+              tooltip: 'Notifikasi',
               icon: const Icon(Icons.notifications_none, color: AppColors.textDark, size: 20),
               onPressed: () {
                 Navigator.push(context, MaterialPageRoute(builder: (context) => const NotificationScreen()));
@@ -246,7 +250,8 @@ class _GoalsScreenState extends State<GoalsScreen> {
                                           color: Color(0xFF9A3412),
                                         ),
                                       ),
-                                      GestureDetector(
+                                      MinTapTarget(
+                                        tooltip: 'Tutup panduan',
                                         onTap: () => setState(() => _showTutorial = false),
                                         child: const Icon(Icons.close, size: 16, color: Color(0xFF9A3412)),
                                       ),
@@ -535,6 +540,8 @@ class _GoalsScreenState extends State<GoalsScreen> {
     return GestureDetector(
       onTap: onTap,
       child: Container(
+        constraints: const BoxConstraints(minHeight: 44),
+        alignment: Alignment.center,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         decoration: BoxDecoration(
           color: isSelected ? AppColors.primaryBrown : Colors.white,
@@ -605,7 +612,7 @@ class _GoalsScreenState extends State<GoalsScreen> {
                 IconButton(
                   icon: const Icon(Icons.delete_outline, size: 18, color: Color(0xFFB45309)),
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
+                  constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                   tooltip: 'Hapus Draf',
                   onPressed: () => _deleteDraft(draft['id'] ?? '', title),
                 ),
@@ -651,7 +658,7 @@ class _GoalsScreenState extends State<GoalsScreen> {
                 const SizedBox(height: 16),
                 SizedBox(
                   width: double.infinity,
-                  height: 42,
+                  height: 44,
                   child: ElevatedButton.icon(
                     onPressed: () => _openDraft(draft),
                     icon: const Icon(Icons.edit_note, color: Colors.white, size: 18),

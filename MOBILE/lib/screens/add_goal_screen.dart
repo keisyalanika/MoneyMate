@@ -131,37 +131,38 @@ class _AddGoalScreenState extends State<AddGoalScreen> {
                 style: TextStyle(fontSize: 12, color: AppColors.textMuted),
               ),
               const SizedBox(height: 16),
-              GridView.count(
-                crossAxisCount: 7,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                mainAxisSpacing: 8,
-                crossAxisSpacing: 8,
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
                 children: List.generate(31, (index) {
                   final day = index + 1;
                   final isSelected = _paydayDay == day;
-                  return InkWell(
-                    onTap: () => Navigator.pop(ctx, day),
-                    borderRadius: BorderRadius.circular(12),
-                    child: Container(
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: isSelected
-                            ? AppColors.primaryBrown
-                            : const Color(0xFFF5F0EB),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
+                  return SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: InkWell(
+                      onTap: () => Navigator.pop(ctx, day),
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
                           color: isSelected
                               ? AppColors.primaryBrown
-                              : const Color(0xFFEBE6DF),
+                              : const Color(0xFFF5F0EB),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: isSelected
+                                ? AppColors.primaryBrown
+                                : const Color(0xFFEBE6DF),
+                          ),
                         ),
-                      ),
-                      child: Text(
-                        '$day',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.bold,
-                          color: isSelected ? Colors.white : AppColors.textDark,
+                        child: Text(
+                          '$day',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: isSelected ? Colors.white : AppColors.textDark,
+                          ),
                         ),
                       ),
                     ),
@@ -327,6 +328,7 @@ class _AddGoalScreenState extends State<AddGoalScreen> {
         leading: Padding(
           padding: const EdgeInsets.only(left: 8.0),
           child: IconButton(
+            tooltip: 'Kembali',
             icon: Container(
               padding: const EdgeInsets.all(8),
               decoration: const BoxDecoration(

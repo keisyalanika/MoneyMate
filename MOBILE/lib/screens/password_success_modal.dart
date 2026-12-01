@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../navigation/app_router.dart';
+import '../widgets/accessible_touch.dart';
+import '../widgets/contact_support.dart';
 
 void showPasswordResetSuccessModal(BuildContext context) {
   showModalBottomSheet(
@@ -171,10 +173,14 @@ void showPasswordResetSuccessModal(BuildContext context) {
             const SizedBox(height: 16),
 
             // Opsi "Butuh Bantuan Lain?"
-            GestureDetector(
-              onTap: () {
-                // Aksi bantuan
-              },
+            MinTapTarget(
+              tooltip: 'Butuh bantuan lain',
+              onTap: () => contactSupport(
+                context,
+                topic: 'Bantuan Akun',
+                extraBody:
+                    'Saya sudah berhasil mengubah kata sandi, tetapi masih butuh bantuan lain.',
+              ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: const [
