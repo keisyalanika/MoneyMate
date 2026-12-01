@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'dart:async';
 import 'dart:io';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
@@ -783,7 +784,9 @@ class AuthProvider with ChangeNotifier {
       });
 
       if (success) {
-        await refreshFinance();
+        // Saldo/daftar sudah diperbarui optimistis; sinkronisasi detail
+        // dilakukan di background agar tombol Simpan tidak terasa lambat.
+        unawaited(refreshFinance());
         return true;
       }
 

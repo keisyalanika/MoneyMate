@@ -146,7 +146,8 @@ export class TransactionService {
     });
 
     await this.syncWalletBalance(data.user_id, data.type, Number(data.amount), true, data.wallet_id);
-    await this.notifyBudgetThreshold(data);
+    // Notifikasi budget tidak perlu menahan respons simpan transaksi.
+    void this.notifyBudgetThreshold(data);
 
     return this.transactions.findById(id);
   }

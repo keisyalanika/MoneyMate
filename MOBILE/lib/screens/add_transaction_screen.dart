@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -522,13 +523,13 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                   };
                   newTransactionNotifier.value = txMap;
 
-                  // Tampilkan push notification lokal
+                  // Tampilkan push notification lokal (tanpa menahan penutupan layar)
                   final formatter = NumberFormat('#,###', 'id_ID');
-                  await NotificationService.instance.showTransaksiTersimpan(
+                  unawaited(NotificationService.instance.showTransaksiTersimpan(
                     kategori: _selectedCategory,
                     nominal: 'Rp ${formatter.format(amount.round())}',
                     tipe: isIncome ? 'pemasukan' : 'pengeluaran',
-                  );
+                  ));
 
                   if (!mounted) return;
                   NotificationHelper.showTopNotification(context, 'Transaksi berhasil dicatat!');
