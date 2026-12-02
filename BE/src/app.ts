@@ -1,15 +1,15 @@
-import path from 'path';
 import express from 'express';
 import cors from 'cors';
 import apiRouter from './routes';
 import { errorHandler, notFound } from './middleware/errorHandler';
+import { UPLOADS_ROOT } from './middleware/uploadAvatar';
 
 const app = express();
 
 // Middleware
 app.use(cors());
 app.use(express.json());
-app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
+app.use('/uploads', express.static(UPLOADS_ROOT));
 
 // Request logger
 app.use((req, res, next) => {
