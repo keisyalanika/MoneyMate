@@ -49,7 +49,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   }
 
   Future<void> _showAvatarOptions() async {
-    final source = await showModalBottomSheet<ImageSource>(
+    final auth = Provider.of<AuthProvider>(context, listen: false);
+    final hasAvatar = auth.avatarUrl.isNotEmpty;
+
+    final action = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
@@ -72,13 +75,22 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             ListTile(
               leading: const Icon(Icons.camera_alt_rounded, color: AppColors.primaryBrown),
               title: const Text('Ambil dari Kamera'),
-              onTap: () => Navigator.pop(ctx, ImageSource.camera),
+              onTap: () => Navigator.pop(ctx, 'camera'),
             ),
             ListTile(
               leading: const Icon(Icons.photo_library_outlined, color: AppColors.primaryBrown),
               title: const Text('Pilih dari Galeri'),
-              onTap: () => Navigator.pop(ctx, ImageSource.gallery),
+              onTap: () => Navigator.pop(ctx, 'gallery'),
             ),
+            if (hasAvatar)
+              ListTile(
+                leading: const Icon(Icons.delete_outline_rounded, color: Colors.red),
+                title: const Text(
+                  'Hapus Foto Profil',
+                  style: TextStyle(color: Colors.red),
+                ),
+                onTap: () => Navigator.pop(ctx, 'delete'),
+              ),
             ListTile(
               leading: const Icon(Icons.close_rounded, color: AppColors.textMuted),
               title: const Text('Batal'),
@@ -90,8 +102,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       ),
     );
 
-    if (source == null || !mounted) return;
+    if (action == null || !mounted) return;
 
+    if (action == 'delete') {
+      await _handleDeleteAvatar();
+      return;
+    }
+
+    final source = action == 'camera' ? ImageSource.camera : ImageSource.gallery;
     final picked = await ImagePicker().pickImage(
       source: source,
       maxWidth: 1024,
@@ -113,6 +131,51 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               (result['success'] == true
                   ? 'Foto profil berhasil diperbarui.'
                   : 'Gagal mengunggah foto profil.'),
+        ),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  Future<void> _handleDeleteAvatar() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Hapus Foto Profil?'),
+        content: const Text(
+          'Foto profil akan dihapus dan diganti dengan inisial nama Anda.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text(
+              'Hapus',
+              style: TextStyle(color: Colors.red),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _isUploadingAvatar = true);
+    final result = await Provider.of<AuthProvider>(context, listen: false)
+        .deleteAvatar();
+    if (!mounted) return;
+    setState(() => _isUploadingAvatar = false);
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          result['message']?.toString() ??
+              (result['success'] == true
+                  ? 'Foto profil berhasil dihapus.'
+                  : 'Gagal menghapus foto profil.'),
         ),
         behavior: SnackBarBehavior.floating,
       ),

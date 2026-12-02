@@ -141,6 +141,27 @@ export class UserController {
     return AppBaseResponse.success(res, updated, 'Foto profil berhasil diperbarui');
   });
 
+  deleteAvatar = asyncHandler(async (req: AuthRequest, res: Response) => {
+    const userId = req.user!.id;
+    const current = await this.users.getUserById(userId);
+
+    if (!current) {
+      throw AppError.notFound('User not found', 'USER_NOT_FOUND');
+    }
+
+    const updated = await this.users.updateUser(userId, { avatar_url: null });
+    if (!updated) {
+      throw AppError.notFound('User not found', 'USER_NOT_FOUND');
+    }
+
+    if (current.avatar_url?.startsWith('/uploads/')) {
+      const oldPath = path.join(UPLOADS_ROOT, current.avatar_url.replace(/^\/+/, '').replace(/^uploads\//, ''));
+      fs.promises.unlink(oldPath).catch(() => undefined);
+    }
+
+    return AppBaseResponse.success(res, { ...updated, avatar_url: '' }, 'Foto profil berhasil dihapus');
+  });
+
   deleteMe = asyncHandler(async (req: AuthRequest, res: Response) => {
     const userId = req.user!.id;
     const deleted = await this.users.deleteUser(userId);
