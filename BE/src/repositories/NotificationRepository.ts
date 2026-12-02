@@ -1,6 +1,11 @@
 import { Notification, NotificationCampaign } from '../types';
 import { BaseRepository } from './base/BaseRepository';
-import { CreateCampaignData, CreateNotificationData, INotificationRepository } from './interfaces/INotificationRepository';
+import {
+  CampaignUndoSnapshot,
+  CreateCampaignData,
+  CreateNotificationData,
+  INotificationRepository,
+} from './interfaces/INotificationRepository';
 import { toNotification, toNotificationCampaign } from './mappers/NotificationMapper';
 
 export class NotificationRepository extends BaseRepository implements INotificationRepository {
@@ -105,5 +110,70 @@ export class NotificationRepository extends BaseRepository implements INotificat
       if ((error as { code?: string }).code === 'P2025') return false;
       throw error;
     }
+  }
+
+  async snapshotCampaignForUndo(id: number): Promise<CampaignUndoSnapshot | null> {
+    const campaign = await this.db.notificationCampaign.findUnique({
+      where: { id },
+      include: { notifications: true },
+    });
+    if (!campaign) return null;
+
+    return {
+      id: campaign.id,
+      adminId: campaign.adminId,
+      title: campaign.title,
+      message: campaign.message,
+      type: campaign.type,
+      audience: campaign.audience,
+      recipientCount: campaign.recipientCount,
+      createdAt: campaign.createdAt.toISOString(),
+      notifications: campaign.notifications.map((n) => ({
+        userId: n.userId,
+        title: n.title,
+        message: n.message,
+        isRead: Boolean(n.isRead),
+        createdAt: n.createdAt.toISOString(),
+      })),
+    };
+  }
+
+  async restoreCampaignFromSnapshot(snapshot: CampaignUndoSnapshot): Promise<NotificationCampaign> {
+    return this.db.$transaction(async (tx) => {
+      const idTaken = await tx.notificationCampaign.findUnique({ where: { id: snapshot.id } });
+      const campaign = await tx.notificationCampaign.create({
+        data: {
+          ...(idTaken ? {} : { id: snapshot.id }),
+          adminId: snapshot.adminId,
+          title: snapshot.title,
+          message: snapshot.message ?? null,
+          type: snapshot.type,
+          audience: snapshot.audience,
+          recipientCount: snapshot.recipientCount,
+          createdAt: new Date(snapshot.createdAt),
+        },
+      });
+
+      const existingUserIds = new Set(
+        (await tx.user.findMany({ select: { id: true } })).map((u) => u.id)
+      );
+
+      const notificationsToCreate = snapshot.notifications
+        .filter((n) => existingUserIds.has(n.userId))
+        .map((n) => ({
+          userId: n.userId,
+          campaignId: campaign.id,
+          title: n.title,
+          message: n.message ?? null,
+          isRead: n.isRead,
+          createdAt: new Date(n.createdAt),
+        }));
+
+      if (notificationsToCreate.length > 0) {
+        await tx.notification.createMany({ data: notificationsToCreate });
+      }
+
+      return toNotificationCampaign(campaign);
+    });
   }
 }

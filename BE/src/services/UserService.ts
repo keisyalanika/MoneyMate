@@ -1,5 +1,5 @@
 import bcrypt from 'bcryptjs';
-import { userRepository } from '../repositories';
+import { userRepository, UserUndoSnapshot } from '../repositories';
 import { User } from '../types';
 
 export class UserService {
@@ -67,6 +67,16 @@ export class UserService {
   /** DELETE user (admin) */
   deleteUser(id: number) {
     return this.users.remove(id);
+  }
+
+  /** SNAPSHOT user beserta relasinya sebelum dihapus untuk kebutuhan undo */
+  snapshotUserForUndo(id: number) {
+    return this.users.snapshotForUndo(id);
+  }
+
+  /** RESTORE user beserta relasinya dari snapshot undo */
+  restoreUserFromSnapshot(snapshot: UserUndoSnapshot) {
+    return this.users.restoreFromSnapshot(snapshot);
   }
 
   /** COUNT users */

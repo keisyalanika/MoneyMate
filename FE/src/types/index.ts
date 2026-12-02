@@ -40,6 +40,8 @@ export interface AuditLog {
   action: string;
   target: string;
   description: string;
+  canUndo: boolean;
+  undoneAt?: string | null;
 }
 
 export interface DashboardStats {

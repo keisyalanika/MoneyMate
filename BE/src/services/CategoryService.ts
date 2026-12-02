@@ -1,4 +1,4 @@
-import { categoryRepository } from '../repositories';
+import { CategoryUndoSnapshot, categoryRepository } from '../repositories';
 import { TransactionType } from '../types';
 
 export class CategoryService {
@@ -30,6 +30,10 @@ export class CategoryService {
 
   deleteCategory(id: number) {
     return this.categories.remove(id);
+  }
+
+  restoreCategoryFromSnapshot(snapshot: CategoryUndoSnapshot) {
+    return this.categories.restoreFromSnapshot(snapshot);
   }
 }
 

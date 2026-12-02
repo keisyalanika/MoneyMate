@@ -1,7 +1,12 @@
 import { Prisma } from '../generated/prisma/client';
 import { Category, TransactionType } from '../types';
 import { BaseRepository } from './base/BaseRepository';
-import { CreateCategoryData, ICategoryRepository, UpdateCategoryData } from './interfaces/ICategoryRepository';
+import {
+  CategoryUndoSnapshot,
+  CreateCategoryData,
+  ICategoryRepository,
+  UpdateCategoryData,
+} from './interfaces/ICategoryRepository';
 import { toCategory } from './mappers/CategoryMapper';
 
 export class CategoryRepository extends BaseRepository implements ICategoryRepository {
@@ -61,5 +66,21 @@ export class CategoryRepository extends BaseRepository implements ICategoryRepos
       if ((error as { code?: string }).code === 'P2025') return false;
       throw error;
     }
+  }
+
+  async restoreFromSnapshot(snapshot: CategoryUndoSnapshot): Promise<Category> {
+    const idTaken = snapshot.id
+      ? await this.db.category.findUnique({ where: { id: snapshot.id } })
+      : null;
+
+    const row = await this.db.category.create({
+      data: {
+        ...(!idTaken && snapshot.id ? { id: snapshot.id } : {}),
+        name: snapshot.name,
+        type: snapshot.type,
+        icon: snapshot.icon ?? null,
+      },
+    });
+    return toCategory(row);
   }
 }

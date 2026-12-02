@@ -1,4 +1,8 @@
-import { deviceTokenRepository, notificationRepository } from '../repositories';
+import {
+  CampaignUndoSnapshot,
+  deviceTokenRepository,
+  notificationRepository,
+} from '../repositories';
 import { sendPushToUser, sendPushToUsers } from './FcmService';
 
 export class NotificationService {
@@ -77,6 +81,14 @@ export class NotificationService {
 
   deleteCampaign(id: number) {
     return this.notifications.removeCampaign(id);
+  }
+
+  snapshotCampaignForUndo(id: number) {
+    return this.notifications.snapshotCampaignForUndo(id);
+  }
+
+  restoreCampaignFromSnapshot(snapshot: CampaignUndoSnapshot) {
+    return this.notifications.restoreCampaignFromSnapshot(snapshot);
   }
 }
 

@@ -69,6 +69,7 @@ export class UserController {
       target_table: 'users',
       target_id: created.id,
       description: `Menambahkan pengguna ${created.name}`,
+      undo_payload: { user_id: created.id },
     });
 
     return AppBaseResponse.created(res, created, 'Pengguna baru berhasil ditambahkan ke database');

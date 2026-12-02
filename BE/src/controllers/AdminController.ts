@@ -36,15 +36,22 @@ export class AdminController {
 
   // ---- TOGGLE user active (admin) ----
   toggleUserActive = asyncHandler(async (req: AuthRequest, res: Response) => {
+    const targetId = Number(req.params.id);
+    const current = await this.users.getUserById(targetId);
+    if (!current) {
+      throw AppError.notFound('User not found', 'USER_NOT_FOUND');
+    }
+
     const { is_active } = req.body;
-    const updated = await this.users.toggleUserActive(Number(req.params.id), is_active);
+    const updated = await this.users.toggleUserActive(targetId, is_active);
 
     await this.audits.logAction({
       admin_id: req.user!.id,
       action: is_active ? 'ACTIVATE_USER' : 'DEACTIVATE_USER',
       target_table: 'users',
-      target_id: Number(req.params.id),
-      description: `Admin ${is_active ? 'activated' : 'deactivated'} user #${req.params.id}`,
+      target_id: targetId,
+      description: `Admin ${is_active ? 'activated' : 'deactivated'} user #${targetId}`,
+      undo_payload: { previous_is_active: current.is_active === 1 },
     });
 
     return AppBaseResponse.updated(
@@ -56,7 +63,13 @@ export class AdminController {
 
   // ---- DELETE user (admin) ----
   deleteUser = asyncHandler(async (req: AuthRequest, res: Response) => {
-    const deleted = await this.users.deleteUser(Number(req.params.id));
+    const targetId = Number(req.params.id);
+    const snapshot = await this.users.snapshotUserForUndo(targetId);
+    if (!snapshot) {
+      throw AppError.notFound('User not found', 'USER_NOT_FOUND');
+    }
+
+    const deleted = await this.users.deleteUser(targetId);
     if (!deleted) {
       throw AppError.notFound('User not found', 'USER_NOT_FOUND');
     }
@@ -65,8 +78,9 @@ export class AdminController {
       admin_id: req.user!.id,
       action: 'DELETE_USER',
       target_table: 'users',
-      target_id: Number(req.params.id),
-      description: `Admin deleted user #${req.params.id}`,
+      target_id: targetId,
+      description: `Admin deleted user #${targetId} (${snapshot.user.name})`,
+      undo_payload: snapshot as unknown as Record<string, unknown>,
     });
 
     return AppBaseResponse.deleted(res, 'User deleted successfully');
@@ -99,6 +113,7 @@ export class AdminController {
       target_table: 'notification_campaigns',
       target_id: created.id,
       description: `Mengirim notifikasi "${title}" ke ${created.audience} (${created.recipient_count} pengguna)`,
+      undo_payload: { campaign_id: created.id },
     });
 
     return AppBaseResponse.created(res, created, 'Notifikasi berhasil dikirim');
@@ -106,7 +121,13 @@ export class AdminController {
 
   // ---- DELETE notification campaign ----
   deleteCampaign = asyncHandler(async (req: AuthRequest, res: Response) => {
-    const deleted = await this.notifications.deleteCampaign(Number(req.params.id));
+    const targetId = Number(req.params.id);
+    const snapshot = await this.notifications.snapshotCampaignForUndo(targetId);
+    if (!snapshot) {
+      throw AppError.notFound('Notifikasi tidak ditemukan', 'CAMPAIGN_NOT_FOUND');
+    }
+
+    const deleted = await this.notifications.deleteCampaign(targetId);
     if (!deleted) {
       throw AppError.notFound('Notifikasi tidak ditemukan', 'CAMPAIGN_NOT_FOUND');
     }
@@ -115,8 +136,9 @@ export class AdminController {
       admin_id: req.user!.id,
       action: 'DELETE_NOTIFICATION',
       target_table: 'notification_campaigns',
-      target_id: Number(req.params.id),
-      description: `Menghapus riwayat notifikasi #${req.params.id}`,
+      target_id: targetId,
+      description: `Menghapus riwayat notifikasi #${targetId} (${snapshot.title})`,
+      undo_payload: snapshot as unknown as Record<string, unknown>,
     });
 
     return AppBaseResponse.deleted(res, 'Notifikasi berhasil dihapus');
@@ -130,6 +152,12 @@ export class AdminController {
       limit: limit ? Number(limit) : 100,
     });
     return AppBaseResponse.success(res, logs);
+  });
+
+  // ---- UNDO audit log (admin) ----
+  undoAuditLog = asyncHandler(async (req: AuthRequest, res: Response) => {
+    const result = await this.audits.undoAction(Number(req.params.id), req.user!.id);
+    return AppBaseResponse.success(res, result, result.message);
   });
 }
 

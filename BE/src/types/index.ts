@@ -185,6 +185,10 @@ export interface AuditLog {
   target_table?: string;
   target_id?: number;
   description?: string;
+  undo_payload?: Record<string, unknown> | null;
+  undone_at?: Date | null;
+  undone_by?: number | null;
+  can_undo?: boolean;
   created_at: Date;
   admin_name?: string;
 }

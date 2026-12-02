@@ -328,13 +328,16 @@ model UserSetting {
 // ============================================
 
 model AuditLog {
-  id          Int      @id @default(autoincrement())
-  adminId     Int      @map("admin_id")
-  action      String   @db.VarChar(100)
-  targetTable String?  @map("target_table") @db.VarChar(50)
-  targetId    Int?     @map("target_id")
-  description String?  @db.Text
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamp(0)
+  id          Int       @id @default(autoincrement())
+  adminId     Int       @map("admin_id")
+  action      String    @db.VarChar(100)
+  targetTable String?   @map("target_table") @db.VarChar(50)
+  targetId    Int?      @map("target_id")
+  description String?   @db.Text
+  undoPayload Json?     @map("undo_payload")
+  undoneAt    DateTime? @map("undone_at") @db.Timestamp(0)
+  undoneBy    Int?      @map("undone_by")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamp(0)
 
   admin User @relation(fields: [adminId], references: [id])
 

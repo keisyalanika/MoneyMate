@@ -15,6 +15,9 @@ export class AuditRepository extends BaseRepository implements IAuditRepository 
         targetTable: data.target_table ?? null,
         targetId: data.target_id ?? null,
         description: data.description ?? null,
+        undoPayload: data.undo_payload
+          ? (data.undo_payload as Prisma.InputJsonValue)
+          : Prisma.JsonNull,
       },
       include: auditInclude,
     });
@@ -33,5 +36,22 @@ export class AuditRepository extends BaseRepository implements IAuditRepository 
       include: auditInclude,
     });
     return rows.map(toAuditLog);
+  }
+
+  async findById(id: number): Promise<AuditLog | null> {
+    const row = await this.db.auditLog.findUnique({
+      where: { id },
+      include: auditInclude,
+    });
+    return row ? toAuditLog(row) : null;
+  }
+
+  async markUndone(id: number, adminId: number): Promise<AuditLog | null> {
+    const updated = await this.db.auditLog.updateMany({
+      where: { id, undoneAt: null },
+      data: { undoneAt: new Date(), undoneBy: adminId },
+    });
+    if (updated.count === 0) return null;
+    return this.findById(id);
   }
 }

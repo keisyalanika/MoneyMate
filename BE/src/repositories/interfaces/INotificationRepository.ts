@@ -15,6 +15,24 @@ export interface CreateCampaignData {
   user_ids: number[];
 }
 
+export interface CampaignUndoSnapshot {
+  id: number;
+  adminId: number;
+  title: string;
+  message: string | null;
+  type: string;
+  audience: string;
+  recipientCount: number;
+  createdAt: string;
+  notifications: Array<{
+    userId: number;
+    title: string;
+    message: string | null;
+    isRead: boolean;
+    createdAt: string;
+  }>;
+}
+
 export interface INotificationRepository {
   findByUser(userId: number): Promise<Notification[]>;
   create(data: CreateNotificationData): Promise<Notification>;
@@ -26,4 +44,6 @@ export interface INotificationRepository {
   createCampaign(data: CreateCampaignData): Promise<NotificationCampaign>;
   listCampaigns(): Promise<NotificationCampaign[]>;
   removeCampaign(id: number): Promise<boolean>;
+  snapshotCampaignForUndo(id: number): Promise<CampaignUndoSnapshot | null>;
+  restoreCampaignFromSnapshot(snapshot: CampaignUndoSnapshot): Promise<NotificationCampaign>;
 }

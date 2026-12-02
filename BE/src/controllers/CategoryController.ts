@@ -33,6 +33,7 @@ export class CategoryController {
       target_table: 'categories',
       target_id: created.id,
       description: `Menambahkan kategori ${created.name}`,
+      undo_payload: { category_id: created.id },
     });
 
     return AppBaseResponse.created(res, created, 'Category created successfully');
@@ -40,7 +41,13 @@ export class CategoryController {
 
   // ---- UPDATE category ----
   updateCategory = asyncHandler(async (req: AuthRequest, res: Response) => {
-    const updated = await this.categories.updateCategory(Number(req.params.id), req.body);
+    const targetId = Number(req.params.id);
+    const before = await this.categories.getCategoryById(targetId);
+    if (!before) {
+      throw AppError.notFound('Category not found', 'CATEGORY_NOT_FOUND');
+    }
+
+    const updated = await this.categories.updateCategory(targetId, req.body);
     if (!updated) {
       throw AppError.notFound('Category not found', 'CATEGORY_NOT_FOUND');
     }
@@ -51,6 +58,12 @@ export class CategoryController {
       target_table: 'categories',
       target_id: updated.id,
       description: `Memperbarui kategori ${updated.name}`,
+      undo_payload: {
+        id: before.id,
+        name: before.name,
+        type: before.type,
+        icon: before.icon,
+      },
     });
 
     return AppBaseResponse.updated(res, updated, 'Category updated successfully');
@@ -58,7 +71,13 @@ export class CategoryController {
 
   // ---- DELETE category ----
   deleteCategory = asyncHandler(async (req: AuthRequest, res: Response) => {
-    const deleted = await this.categories.deleteCategory(Number(req.params.id));
+    const targetId = Number(req.params.id);
+    const before = await this.categories.getCategoryById(targetId);
+    if (!before) {
+      throw AppError.notFound('Category not found', 'CATEGORY_NOT_FOUND');
+    }
+
+    const deleted = await this.categories.deleteCategory(targetId);
     if (!deleted) {
       throw AppError.notFound('Category not found', 'CATEGORY_NOT_FOUND');
     }
@@ -67,8 +86,14 @@ export class CategoryController {
       admin_id: req.user!.id,
       action: 'DELETE_CATEGORY',
       target_table: 'categories',
-      target_id: Number(req.params.id),
-      description: `Menghapus kategori #${req.params.id}`,
+      target_id: targetId,
+      description: `Menghapus kategori #${targetId} (${before.name})`,
+      undo_payload: {
+        id: before.id,
+        name: before.name,
+        type: before.type,
+        icon: before.icon,
+      },
     });
 
     return AppBaseResponse.deleted(res, 'Category deleted successfully');
