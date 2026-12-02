@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
@@ -7,12 +8,20 @@ import {
   Bell,
   History,
   LayoutDashboard,
+  Loader2,
   LogOut,
   Settings,
   Tags,
   Users,
   X,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { BrandLogo } from "./BrandLogo";
 import { useAuthStore } from "@/stores/authStore";
@@ -34,13 +43,17 @@ export function Sidebar() {
   const setOpen = useUIStore((state) => state.setSidebarOpen);
   const queryClient = useQueryClient();
   const clearAuth = useAuthStore((state) => state.clear);
+  const [confirmLogoutOpen, setConfirmLogoutOpen] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   const logout = async () => {
+    setIsLoggingOut(true);
     try {
       await fetch("/api/auth/logout", { method: "POST" });
     } finally {
       clearAuth();
       queryClient.clear();
+      setConfirmLogoutOpen(false);
       router.replace("/login");
       router.refresh();
     }
@@ -109,7 +122,7 @@ export function Sidebar() {
           <div className="h-px w-full bg-line" />
           <button
             type="button"
-            onClick={logout}
+            onClick={() => setConfirmLogoutOpen(true)}
             className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] font-semibold text-brand transition-colors hover:bg-tint"
           >
             <LogOut className="size-[15px]" />
@@ -117,6 +130,50 @@ export function Sidebar() {
           </button>
         </div>
       </aside>
+
+      <Dialog
+        isOpen={confirmLogoutOpen}
+        onOpenChange={setConfirmLogoutOpen}
+        className="rounded-2xl p-0 sm:max-w-md"
+      >
+        <div className="flex flex-col gap-4 p-5">
+          <DialogHeader>
+            <DialogTitle className="text-base font-extrabold text-ink">
+              Keluar dari portal?
+            </DialogTitle>
+          </DialogHeader>
+
+          <p className="text-xs leading-relaxed text-subtle">
+            Anda akan keluar dari sesi admin. Pastikan semua perubahan sudah disimpan
+            sebelum melanjutkan.
+          </p>
+
+          <DialogFooter className="mx-0 mb-0 gap-2 border-0 bg-transparent p-0">
+            <Button
+              variant="ghost"
+              type="button"
+              className="h-10 rounded-[10px] text-xs text-subtle"
+              isDisabled={isLoggingOut}
+              onPress={() => setConfirmLogoutOpen(false)}
+            >
+              Batal
+            </Button>
+            <Button
+              type="button"
+              isDisabled={isLoggingOut}
+              onPress={logout}
+              className="h-10 gap-1.5 rounded-[10px] bg-brand px-4 text-xs font-bold text-[#FFF7F2] hover:bg-brand/90"
+            >
+              {isLoggingOut ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <LogOut className="size-3.5" />
+              )}
+              {isLoggingOut ? "Keluar..." : "Keluar"}
+            </Button>
+          </DialogFooter>
+        </div>
+      </Dialog>
     </>
   );
 }
