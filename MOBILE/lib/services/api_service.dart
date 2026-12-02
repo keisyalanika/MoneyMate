@@ -98,6 +98,38 @@ class ApiService {
     }
   }
 
+  static Future<Map<String, dynamic>> deleteAvatar() async {
+    try {
+      if (token == null || token!.isEmpty) {
+        return {'success': false, 'message': 'Sesi login tidak valid. Silakan login ulang.'};
+      }
+
+      final response = await http
+          .delete(Uri.parse('$baseUrl/users/me/avatar'), headers: headers)
+          .timeout(_apiTimeout);
+      final body = json.decode(response.body) as Map<String, dynamic>;
+
+      if (response.statusCode == 200) {
+        return {
+          'success': true,
+          'message': body['message'] ?? 'Foto profil berhasil dihapus',
+          'avatar_url': '',
+        };
+      }
+
+      return {
+        'success': false,
+        'message': body['message']?.toString() ?? 'Gagal menghapus foto profil.',
+      };
+    } catch (e) {
+      if (kDebugMode) debugPrint('API Error deleteAvatar: $e');
+      return {
+        'success': false,
+        'message': 'Gagal menghapus foto. Periksa koneksi ke server.',
+      };
+    }
+  }
+
   static bool lastAuthFailed = false;
 
   /// Mengembalikan `null` bila request gagal agar pemanggil tidak menampilkan

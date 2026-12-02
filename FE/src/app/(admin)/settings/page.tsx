@@ -3,9 +3,15 @@
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2, Save, Upload } from "lucide-react";
+import { Loader2, Save, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -30,6 +36,8 @@ export default function SettingsPage() {
   const [profile, setProfile] = useState<AdminProfileData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isUploading, setIsUploading] = useState(false);
+  const [isDeletingAvatar, setIsDeletingAvatar] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
   const profileForm = useForm<ProfileInput>({
     resolver: zodResolver(profileSchema),
@@ -134,8 +142,42 @@ export default function SettingsPage() {
 
   const avatarUrl = resolveAvatar(profile?.avatar_url);
 
+  const onDeleteAvatar = () => {
+    if (!profile?.avatar_url || isDeletingAvatar) return;
+    setConfirmDeleteOpen(true);
+  };
+
+  const confirmDeleteAvatar = async () => {
+    if (isDeletingAvatar) return;
+
+    setIsDeletingAvatar(true);
+    try {
+      await adminService.deleteAvatar();
+      setProfile((current) => ({ ...(current as AdminProfileData), avatar_url: "" }));
+      if (user) {
+        setUser({ ...user, avatar_url: "" });
+      } else if (profile) {
+        setUser({
+          id: profile.id,
+          name: profile.name,
+          email: profile.email,
+          role: profile.role,
+          avatar_url: "",
+          phone: profile.phone ?? undefined,
+        });
+      }
+      setConfirmDeleteOpen(false);
+      toast("Foto profil berhasil dihapus", "success");
+    } catch (error) {
+      toast((error as Error).message, "error");
+    } finally {
+      setIsDeletingAvatar(false);
+    }
+  };
+
   return (
-    <Tabs defaultSelectedKey="profil" aria-label="Pengaturan akun" className="w-full">
+    <>
+      <Tabs defaultSelectedKey="profil" aria-label="Pengaturan akun" className="w-full">
       <TabsList variant="line" className="w-full justify-start gap-1 rounded-none border-b border-line p-0">
         {[
           { id: "profil", label: "Profil" },
@@ -174,17 +216,32 @@ export default function SettingsPage() {
                   className="hidden"
                   onChange={(event) => onPickAvatar(event.target.files?.[0])}
                 />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onPress={() => fileInputRef.current?.click()}
-                  isDisabled={isUploading}
-                  className="h-8 gap-1.5 rounded-lg border-transparent bg-tint px-3 text-[11px] font-semibold text-brand"
-                >
-                  {isUploading ? <Loader2 className="size-3.5 animate-spin" /> : <Upload className="size-3.5" />}
-                  {isUploading ? "Mengunggah..." : "Ubah foto"}
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onPress={() => fileInputRef.current?.click()}
+                    isDisabled={isUploading || isDeletingAvatar}
+                    className="h-8 gap-1.5 rounded-lg border-transparent bg-tint px-3 text-[11px] font-semibold text-brand"
+                  >
+                    {isUploading ? <Loader2 className="size-3.5 animate-spin" /> : <Upload className="size-3.5" />}
+                    {isUploading ? "Mengunggah..." : "Ubah foto"}
+                  </Button>
+                  {profile?.avatar_url && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onPress={onDeleteAvatar}
+                      isDisabled={isUploading || isDeletingAvatar}
+                      className="h-8 gap-1.5 rounded-lg border-transparent bg-badbg px-3 text-[11px] font-semibold text-bad"
+                    >
+                      {isDeletingAvatar ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
+                      {isDeletingAvatar ? "Menghapus..." : "Hapus foto"}
+                    </Button>
+                  )}
+                </div>
                 <span className="text-[9px] text-subtle">JPG, PNG, atau WEBP, maksimal 5 MB.</span>
               </div>
             </div>
@@ -270,5 +327,50 @@ export default function SettingsPage() {
         </Card>
       </TabsContent>
     </Tabs>
+
+      <Dialog
+        isOpen={confirmDeleteOpen}
+        onOpenChange={setConfirmDeleteOpen}
+        className="rounded-2xl p-0 sm:max-w-md"
+      >
+        <div className="flex flex-col gap-4 p-5">
+          <DialogHeader>
+            <DialogTitle className="text-base font-extrabold text-ink">
+              Hapus Foto Profil?
+            </DialogTitle>
+          </DialogHeader>
+
+          <p className="text-xs leading-relaxed text-subtle">
+            Foto profil akan dikosongkan dan diganti dengan inisial nama Anda. Tindakan ini
+            tidak dapat dibatalkan.
+          </p>
+
+          <DialogFooter className="mx-0 mb-0 gap-2 border-0 bg-transparent p-0">
+            <Button
+              variant="ghost"
+              type="button"
+              className="h-10 rounded-[10px] text-xs text-subtle"
+              isDisabled={isDeletingAvatar}
+              onPress={() => setConfirmDeleteOpen(false)}
+            >
+              Batal
+            </Button>
+            <Button
+              type="button"
+              isDisabled={isDeletingAvatar}
+              onPress={confirmDeleteAvatar}
+              className="h-10 gap-1.5 rounded-[10px] bg-bad px-4 text-xs font-bold text-[#FFF7F2] hover:bg-bad/90"
+            >
+              {isDeletingAvatar ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <Trash2 className="size-3.5" />
+              )}
+              {isDeletingAvatar ? "Menghapus..." : "Hapus foto"}
+            </Button>
+          </DialogFooter>
+        </div>
+      </Dialog>
+    </>
   );
 }

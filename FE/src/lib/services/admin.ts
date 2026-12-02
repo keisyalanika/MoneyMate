@@ -33,4 +33,8 @@ export const adminService = {
     formData.append("avatar", file);
     return apiUpload<AdminProfileData>("users/me/avatar", formData);
   },
+
+  async deleteAvatar(): Promise<AdminProfileData> {
+    return apiRequest<AdminProfileData>("users/me/avatar", { method: "DELETE" });
+  },
 };

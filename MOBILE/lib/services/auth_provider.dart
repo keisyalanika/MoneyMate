@@ -412,6 +412,16 @@ class AuthProvider with ChangeNotifier {
     return result;
   }
 
+  Future<Map<String, dynamic>> deleteAvatar() async {
+    final result = await ApiService.deleteAvatar();
+    if (result['success'] == true) {
+      _avatarUrl = '';
+      await _saveSessionToPrefs();
+      notifyListeners();
+    }
+    return result;
+  }
+
   Future<void> updateProfileData({
     String? name,
     String? nickname,

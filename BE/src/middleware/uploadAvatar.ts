@@ -3,7 +3,13 @@ import path from 'path';
 import multer from 'multer';
 import { AppError } from '../errors/AppError';
 
-export const UPLOADS_ROOT = path.join(process.cwd(), 'uploads');
+const IS_SERVERLESS =
+  Boolean(process.env.VERCEL) || Boolean(process.env.AWS_LAMBDA_FUNCTION_NAME);
+
+// Serverless hanya mengizinkan penulisan di /tmp; file bersifat sementara.
+export const UPLOADS_ROOT = IS_SERVERLESS
+  ? path.join('/tmp', 'uploads')
+  : path.join(process.cwd(), 'uploads');
 export const AVATAR_DIR = path.join(UPLOADS_ROOT, 'avatars');
 
 fs.mkdirSync(AVATAR_DIR, { recursive: true });
