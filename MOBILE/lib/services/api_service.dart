@@ -44,7 +44,7 @@ class ApiService {
     try {
       await http
           .get(Uri.parse('http://$host:5000/api'))
-          .timeout(const Duration(milliseconds: 1500));
+          .timeout(const Duration(milliseconds: 800));
       return true;
     } catch (_) {
       return false;
@@ -53,8 +53,23 @@ class ApiService {
 
   static String? token;
 
-  /// Timeout default panggilan API agar UI tidak menggantung.
-  static const Duration _apiTimeout = Duration(seconds: 12);
+  /// Timeout default panggilan API agar UI tidak menggantung terlalu lama.
+  static const Duration _apiTimeout = Duration(seconds: 4);
+
+  /// Cooldown setelah koneksi gagal. Selama cooldown, permintaan langsung
+  /// dianggap gagal tanpa menunggu timeout berulang kali.
+  static DateTime? _offlineUntil;
+
+  static bool get isOfflineBlocked =>
+      _offlineUntil != null && DateTime.now().isBefore(_offlineUntil!);
+
+  static void _markOffline() {
+    _offlineUntil = DateTime.now().add(const Duration(seconds: 20));
+  }
+
+  static void _markOnline() {
+    _offlineUntil = null;
+  }
 
   static Map<String, String> get headers {
     final map = {'Content-Type': 'application/json'};
@@ -103,11 +118,13 @@ class ApiService {
 
   // ================= PERANGKAT LOGIN =================
   static Future<List<Map<String, dynamic>>> fetchLoginDevices() async {
+    if (isOfflineBlocked) return [];
     try {
       final response = await http
           .get(Uri.parse('$baseUrl/auth/devices'), headers: headers)
           .timeout(_apiTimeout);
       if (response.statusCode == 200) {
+        _markOnline();
         final Map<String, dynamic> body = json.decode(response.body);
         final dynamic data = body['data'];
         if (data is List) {
@@ -115,6 +132,7 @@ class ApiService {
         }
       }
     } catch (e) {
+      _markOffline();
       if (kDebugMode) debugPrint('API Error fetchLoginDevices: $e');
     }
     return [];
@@ -225,15 +243,18 @@ class ApiService {
   /// Mengembalikan `null` bila request gagal agar pemanggil tidak menampilkan
   /// angka nol seolah-olah data valid.
   static Future<Map<String, dynamic>?> fetchSummary() async {
+    if (isOfflineBlocked) return null;
     try {
       final response = await http.get(Uri.parse('$baseUrl/summary'), headers: headers).timeout(_apiTimeout);
       if (response.statusCode == 401) lastAuthFailed = true;
       if (response.statusCode == 200) {
+        _markOnline();
         final data = json.decode(response.body);
         final payload = data['data'];
         if (payload is Map<String, dynamic>) return payload;
       }
     } catch (e) {
+      _markOffline();
       if (kDebugMode) {
         debugPrint('API Error fetchSummary: $e');
       }
@@ -249,6 +270,7 @@ class ApiService {
     DateTime? endDate,
     int? limit,
   }) async {
+    if (isOfflineBlocked) return null;
     try {
       String dateParam(DateTime value) {
         final m = value.month.toString().padLeft(2, '0');
@@ -267,12 +289,14 @@ class ApiService {
       final response = await http.get(uri, headers: headers).timeout(_apiTimeout);
       if (response.statusCode == 401) lastAuthFailed = true;
       if (response.statusCode == 200) {
+        _markOnline();
         final Map<String, dynamic> body = json.decode(response.body);
         final List<dynamic> list = body['data'];
         final parsed = list.map((e) => TransactionModel.fromJson(e)).toList();
         return parsed;
       }
     } catch (e) {
+      _markOffline();
       if (kDebugMode) {
         debugPrint('API Error fetchTransactions: $e');
       }
@@ -348,17 +372,20 @@ class ApiService {
   }
 
   static Future<List<CategoryModel>> fetchCategories({String? type}) async {
+    if (isOfflineBlocked) return [];
     try {
       final uri = Uri.parse('$baseUrl/categories').replace(
         queryParameters: type != null ? {'type': type} : null,
       );
       final response = await http.get(uri, headers: headers).timeout(_apiTimeout);
       if (response.statusCode == 200) {
+        _markOnline();
         final Map<String, dynamic> body = json.decode(response.body);
         final List<dynamic> list = body['data'];
         return list.map((e) => CategoryModel.fromJson(e)).toList();
       }
     } catch (e) {
+      _markOffline();
       if (kDebugMode) {
         debugPrint('API Error fetchCategories: $e');
       }
@@ -449,6 +476,7 @@ class ApiService {
   /// Mengembalikan `null` bila request gagal, sehingga pemanggil bisa
   /// mempertahankan data terakhir alih-alih mereset tampilan ke kosong.
   static Future<List<BudgetModel>?> fetchBudgets({int? month, int? year}) async {
+    if (isOfflineBlocked) return null;
     try {
       final query = <String, String>{
         if (month != null) 'month': '$month',
@@ -460,11 +488,13 @@ class ApiService {
       final response = await http.get(uri, headers: headers).timeout(_apiTimeout);
       if (response.statusCode == 401) lastAuthFailed = true;
       if (response.statusCode == 200) {
+        _markOnline();
         final Map<String, dynamic> body = json.decode(response.body);
         final List<dynamic> list = body['data'] ?? [];
         return list.map((e) => BudgetModel.fromJson(e)).toList();
       }
     } catch (e) {
+      _markOffline();
       if (kDebugMode) {
         debugPrint('API Error fetchBudgets: $e');
       }
@@ -705,12 +735,14 @@ class ApiService {
   }
 
   static Future<List<Map<String, dynamic>>> fetchGoals() async {
+    if (isOfflineBlocked) return _getLocalGoals();
     await _syncPendingGoals();
     try {
       final response = await http
           .get(Uri.parse('$baseUrl/goals'), headers: headers)
           .timeout(_apiTimeout);
       if (response.statusCode == 200) {
+        _markOnline();
         final Map<String, dynamic> body = json.decode(response.body);
         final List<dynamic> list = body['data'] ?? [];
         final remote = list.map((e) => Map<String, dynamic>.from(e)).toList();
@@ -738,6 +770,7 @@ class ApiService {
         return merged;
       }
     } catch (e) {
+      _markOffline();
       if (kDebugMode) debugPrint('API fetchGoals offline, using local storage: $e');
     }
     return await _getLocalGoals();
@@ -1061,13 +1094,18 @@ class ApiService {
 
   // ================= WALLETS =================
   static Future<Map<String, dynamic>> fetchWallets() async {
+    if (isOfflineBlocked) {
+      return {'success': false, 'data': [], 'totalBalance': 0};
+    }
     try {
       final response = await http.get(Uri.parse('$baseUrl/wallets'), headers: headers).timeout(_apiTimeout);
       if (response.statusCode == 401) lastAuthFailed = true;
       if (response.statusCode == 200) {
+        _markOnline();
         return json.decode(response.body);
       }
     } catch (e) {
+      _markOffline();
       if (kDebugMode) debugPrint('API Error fetchWallets: $e');
     }
     return {'success': false, 'data': [], 'totalBalance': 0};
@@ -1293,11 +1331,13 @@ class ApiService {
 
   // ================= NOTIFIKASI =================
   static Future<List<Map<String, dynamic>>> fetchNotifications() async {
+    if (isOfflineBlocked) return [];
     try {
       final response = await http
           .get(Uri.parse('$baseUrl/notifications'), headers: headers)
           .timeout(const Duration(seconds: 4));
       if (response.statusCode == 200) {
+        _markOnline();
         final Map<String, dynamic> body = json.decode(response.body);
         final dynamic data = body['data'];
         List<dynamic> list = [];
@@ -1309,6 +1349,7 @@ class ApiService {
         return list.map((e) => Map<String, dynamic>.from(e)).toList();
       }
     } catch (e) {
+      _markOffline();
       if (kDebugMode) debugPrint('API Error fetchNotifications: $e');
     }
     return [];
@@ -1379,15 +1420,18 @@ class ApiService {
 
   // ================= PROFIL PENGGUNA =================
   static Future<Map<String, dynamic>?> fetchProfile() async {
+    if (isOfflineBlocked) return null;
     try {
       final response = await http
           .get(Uri.parse('$baseUrl/users/me'), headers: headers)
           .timeout(const Duration(seconds: 4));
       if (response.statusCode == 200) {
+        _markOnline();
         final body = json.decode(response.body);
         return body['data'] ?? body;
       }
     } catch (e) {
+      _markOffline();
       if (kDebugMode) debugPrint('API Error fetchProfile: $e');
     }
     return null;

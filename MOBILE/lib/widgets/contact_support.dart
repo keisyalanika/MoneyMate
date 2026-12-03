@@ -4,7 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../utils/theme.dart';
 import 'accessible_touch.dart';
 
-const String supportEmail = 'moneymate911@gmail.com';
+const String supportEmail = 'moneymate000@gmail.com';
 
 /// Membuat URI mailto ke CS MoneyMate dengan subjek dan isi yang sudah terisi.
 Uri buildSupportMailUri({
