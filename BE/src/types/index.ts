@@ -86,6 +86,9 @@ export interface Budget {
   amount: number;
   month: number;
   year: number;
+  period_type?: string;
+  start_date?: string | null;
+  end_date?: string | null;
   is_active: DbBool;
   created_at: Date;
   // joined/computed fields

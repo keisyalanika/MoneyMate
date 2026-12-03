@@ -3,6 +3,8 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'dart:async';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 
@@ -25,7 +27,7 @@ Future<void> firebaseBackgroundHandler(RemoteMessage message) async {
 ///  1. Notifikasi instan (saat transaksi berhasil disimpan)
 ///  2. Notifikasi terjadwal harian (pengingat catat transaksi)
 ///  3. Notifikasi peringatan budget (saat melebihi batas)
-class NotificationService {
+class NotificationService with WidgetsBindingObserver {
   NotificationService._();
   static final NotificationService instance = NotificationService._();
 
@@ -35,6 +37,11 @@ class NotificationService {
   bool _initialized = false;
   bool _fcmInitialized = false;
   String? _fcmToken;
+  Timer? _pollTimer;
+  bool _polling = false;
+
+  static const String _lastSeenKey = 'last_seen_notification_id';
+  static const int _idRemoteBase = 2000;
 
   /// Token FCM perangkat saat ini (null jika FCM belum siap).
   String? get fcmToken => _fcmToken;
@@ -78,6 +85,101 @@ class NotificationService {
     await androidPlugin?.requestNotificationsPermission();
 
     _initialized = true;
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _polling) {
+      unawaited(_pollOnce());
+    }
+  }
+
+  /// Tampilkan notifikasi server (admin, login perangkat baru, dll.) ke
+  /// notification center perangkat, bukan hanya di dalam aplikasi.
+  Future<void> showRemoteNotification({
+    required int id,
+    required String title,
+    String? body,
+  }) async {
+    if (!_initialized) await init();
+    final notificationId = _idRemoteBase + (id % 100000);
+    await _plugin.show(notificationId, title, body ?? '', _details);
+  }
+
+  /// Mulai memantau notifikasi server dan tampilkan yang baru sebagai
+  /// notifikasi sistem. `resetBaseline` dipakai setelah login agar notifikasi
+  /// lama tidak muncul beruntun.
+  Future<void> startNotificationPolling({bool resetBaseline = false}) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (resetBaseline) {
+      await prefs.remove(_lastSeenKey);
+    }
+
+    if (_polling) {
+      unawaited(_pollOnce());
+      return;
+    }
+
+    _polling = true;
+    WidgetsBinding.instance.addObserver(this);
+    unawaited(_pollOnce());
+    _pollTimer = Timer.periodic(
+      const Duration(seconds: 45),
+      (_) => _pollOnce(),
+    );
+  }
+
+  Future<void> stopNotificationPolling({bool clearSeen = false}) async {
+    _pollTimer?.cancel();
+    _pollTimer = null;
+    _polling = false;
+    WidgetsBinding.instance.removeObserver(this);
+    if (clearSeen) {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_lastSeenKey);
+    }
+  }
+
+  Future<void> _pollOnce() async {
+    if (!_polling) return;
+    if (ApiService.token == null || ApiService.token!.isEmpty) return;
+
+    final list = await ApiService.fetchNotifications();
+    if (list.isEmpty) return;
+
+    final ids = list
+        .map((item) => int.tryParse('${item['id']}') ?? 0)
+        .where((id) => id > 0)
+        .toList();
+    if (ids.isEmpty) return;
+    final maxId = ids.reduce((a, b) => a > b ? a : b);
+
+    final prefs = await SharedPreferences.getInstance();
+    final lastSeen = prefs.getInt(_lastSeenKey);
+    if (lastSeen == null) {
+      // Baseline pertama kali: jangan tampilkan seluruh riwayat notifikasi.
+      await prefs.setInt(_lastSeenKey, maxId);
+      return;
+    }
+
+    final fresh = list.where((item) {
+      final id = int.tryParse('${item['id']}') ?? 0;
+      return id > lastSeen;
+    }).toList()
+      ..sort((a, b) => (int.tryParse('${a['id']}') ?? 0)
+          .compareTo(int.tryParse('${b['id']}') ?? 0));
+
+    if (fresh.isNotEmpty) {
+      final toShow = fresh.length > 5 ? fresh.sublist(fresh.length - 5) : fresh;
+      for (final item in toShow) {
+        final id = int.tryParse('${item['id']}') ?? 0;
+        final title = (item['title'] ?? 'MoneyMate').toString();
+        final message = (item['message'] ?? '').toString();
+        await showRemoteNotification(id: id, title: title, body: message);
+      }
+    }
+
+    await prefs.setInt(_lastSeenKey, maxId);
   }
 
   /// Inisialisasi Firebase Cloud Messaging (push remote).

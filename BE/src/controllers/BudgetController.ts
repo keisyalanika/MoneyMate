@@ -28,10 +28,10 @@ export class BudgetController {
 
   // ---- CREATE budget ----
   addBudget = asyncHandler(async (req: AuthRequest, res: Response) => {
-    const { category_id, amount, month, year } = req.body;
-    if (!category_id || !amount || !month || !year) {
+    const { category_id, amount, period_type, start_date, end_date, month, year } = req.body;
+    if (!category_id || !amount) {
       throw AppError.badRequest(
-        'category_id, amount, month, and year are required',
+        'category_id dan amount wajib diisi',
         'VALIDATION_ERROR'
       );
     }
@@ -40,8 +40,11 @@ export class BudgetController {
       user_id: req.user!.id,
       category_id,
       amount,
-      month,
-      year,
+      period_type,
+      start_date,
+      end_date,
+      month: month ? Number(month) : undefined,
+      year: year ? Number(year) : undefined,
     });
 
     return AppBaseResponse.created(res, created, 'Budget created successfully');

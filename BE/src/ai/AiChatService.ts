@@ -125,11 +125,69 @@ function formatRupiah(value: number) {
   return `Rp ${value.toLocaleString("id-ID")}`;
 }
 
+function formatBudgetDate(value: unknown): string {
+  const text = String(value ?? "").slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return "";
+  const date = new Date(`${text}T00:00:00.000Z`);
+  return date.toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+function describeBudgetPeriod(payload: Record<string, unknown>): string {
+  const type = String(payload.period_type ?? "monthly");
+  const start = formatBudgetDate(payload.start_date);
+  const end = formatBudgetDate(payload.end_date);
+  if (type === "weekly") {
+    return start && end ? `mingguan (${start} – ${end})` : "mingguan";
+  }
+  if (type === "custom") {
+    return start && end ? `periode ${start} – ${end}` : "periode tertentu";
+  }
+  return "bulan ini";
+}
+
 function describeBudgetRecommendation(args: Record<string, unknown>): string {
   const amount = Number(args.amount);
   const category = String(args.category_name ?? "").trim();
   const target = category ? `budget ${category}` : "budget";
-  return `Rekomendasiku: ${target} sekitar ${formatRupiah(amount)} untuk bulan ini.`;
+  return `Rekomendasiku: ${target} sekitar ${formatRupiah(amount)} untuk ${describeBudgetPeriod(args)}.`;
+}
+
+/** Deteksi periode dari pesan pengguna untuk jalur non-Gemini (mock). */
+function deriveBudgetPeriodArgs(message: string): Record<string, unknown> {
+  const text = message.toLowerCase();
+  const now = new Date();
+  const startDate = now.toISOString().slice(0, 10);
+  const plusDays = (days: number) => {
+    const date = new Date(now);
+    date.setUTCDate(date.getUTCDate() + days);
+    return date.toISOString().slice(0, 10);
+  };
+
+  const weeks = text.match(/(\d+)\s*minggu/);
+  if (weeks) {
+    return {
+      period_type: "weekly",
+      start_date: startDate,
+      end_date: plusDays(Number(weeks[1]) * 7 - 1),
+    };
+  }
+  const days = text.match(/(\d+)\s*hari/);
+  if (days) {
+    return {
+      period_type: "custom",
+      start_date: startDate,
+      end_date: plusDays(Number(days[1]) - 1),
+    };
+  }
+  if (/minggu|weekly/.test(text)) {
+    return { period_type: "weekly", start_date: startDate, end_date: plusDays(6) };
+  }
+  return { period_type: "monthly" };
 }
 
 function describeProposal(proposal: ProposalRecord): string {
@@ -150,7 +208,9 @@ function describeProposal(proposal: ProposalRecord): string {
     return `Saya siapkan setoran ${formatRupiah(Number(payload.amount))} ke goal yang dipilih. Konfirmasi dulu.`;
   }
   if (proposal.tool_name === "propose_budget") {
-    return `Saya siapkan budget ${formatRupiah(Number(payload.amount))} untuk kategori tersebut. Konfirmasi dulu.`;
+    return `Saya siapkan budget ${formatRupiah(Number(payload.amount))} untuk kategori tersebut (${describeBudgetPeriod(
+      payload
+    )}). Konfirmasi dulu.`;
   }
   return "Saya siapkan usulan aksi. Konfirmasi dulu ya.";
 }
@@ -401,7 +461,11 @@ export class AiChatService {
       amountValue: number,
       categoryName: string
     ): Promise<string> => {
-      const budgetArgs = { amount: amountValue, category_name: categoryName };
+      const budgetArgs = {
+        amount: amountValue,
+        category_name: categoryName,
+        ...deriveBudgetPeriodArgs(message),
+      };
       if (conversationId != null) {
         pendingBudgetActions.set(conversationId, {
           args: budgetArgs,
@@ -625,8 +689,11 @@ export class AiChatService {
           user_id: userId,
           category_id: Number(payload.category_id),
           amount: Number(payload.amount),
-          month: Number(payload.month),
-          year: Number(payload.year),
+          period_type: payload.period_type ? String(payload.period_type) : undefined,
+          start_date: payload.start_date ? String(payload.start_date) : undefined,
+          end_date: payload.end_date ? String(payload.end_date) : undefined,
+          month: payload.month ? Number(payload.month) : undefined,
+          year: payload.year ? Number(payload.year) : undefined,
         });
         break;
 

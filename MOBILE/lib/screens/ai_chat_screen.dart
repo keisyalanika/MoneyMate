@@ -133,6 +133,33 @@ class _AiChatScreenState extends State<AiChatScreen> {
     _scrollToBottom();
   }
 
+  String _budgetPeriodDetail(Map<String, dynamic> payload) {
+    final type = (payload['period_type'] ?? 'monthly').toString();
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+      'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+    ];
+    String fmt(String value) {
+      final parsed = DateTime.tryParse(value);
+      if (parsed == null) return value;
+      return '${parsed.day} ${months[parsed.month - 1]} ${parsed.year}';
+    }
+
+    final start = payload['start_date']?.toString() ?? '';
+    final end = payload['end_date']?.toString() ?? '';
+    if (type == 'weekly') {
+      return start.isEmpty
+          ? 'Periode: Mingguan'
+          : 'Periode: Mingguan ${fmt(start)} – ${fmt(end)}';
+    }
+    if (type == 'custom') {
+      return start.isEmpty
+          ? 'Periode: Custom'
+          : 'Periode: ${fmt(start)} – ${fmt(end)}';
+    }
+    return 'Periode: Bulanan';
+  }
+
   Widget _buildAiProposalCard(Map<String, dynamic> proposal) {
     final id = proposal['id'] as int?;
     final tool = proposal['tool_name'] as String? ?? '';
@@ -158,6 +185,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
       if (payload['category_name'] != null) 'Kategori: ${payload['category_name']}',
       if (payload['note'] != null && payload['note'].toString().isNotEmpty) 'Catatan: ${payload['note']}',
       if (amount != '-') 'Nominal: $amount',
+      if (tool == 'propose_budget') _budgetPeriodDetail(payload),
     ];
 
     return Container(

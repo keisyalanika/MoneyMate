@@ -12,6 +12,8 @@ router.post('/verify-otp', authController.verifyOtp);
 router.post('/reset-password', authController.resetPassword);
 router.get('/profile', protect, authController.getProfile);
 router.put('/profile', protect, authController.updateProfile);
+router.get('/devices', protect, authController.getDevices);
+router.post('/devices/logout-others', protect, authController.removeOtherDevices);
 router.put('/change-password', protect, authController.changePassword);
 
 export default router;

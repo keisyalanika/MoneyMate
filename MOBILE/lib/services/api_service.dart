@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
@@ -10,15 +11,46 @@ import '../models/budget_model.dart';
 class ApiService {
   static const String _envBaseUrl = String.fromEnvironment('API_BASE_URL');
 
-  // Use 10.0.2.2 for Android Emulator, localhost for iOS / Desktop / Web
+  static String? _resolvedBaseUrl;
+
+  // Use 10.0.2.2 for Android Emulator, localhost for iOS / Desktop / Web.
+  // Untuk HP fisik, panggil ApiService.initialize() agar host yang benar
+  // (localhost via `adb reverse`) otomatis dipilih.
   static String get baseUrl {
     if (_envBaseUrl.isNotEmpty) return _envBaseUrl;
+    if (_resolvedBaseUrl != null) return _resolvedBaseUrl!;
     if (kIsWeb) return 'http://localhost:5000/api';
     if (defaultTargetPlatform == TargetPlatform.android) {
       return 'http://10.0.2.2:5000/api';
     }
     return 'http://localhost:5000/api';
   }
+
+  /// Deteksi host backend yang bisa dijangkau pada perangkat Android.
+  /// Emulator memakai 10.0.2.2; HP fisik memakai localhost lewat `adb reverse`.
+  static Future<void> initialize() async {
+    if (_envBaseUrl.isNotEmpty) return;
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+
+    for (final host in const ['10.0.2.2', '127.0.0.1']) {
+      if (await _isReachable(host)) {
+        _resolvedBaseUrl = 'http://$host:5000/api';
+        return;
+      }
+    }
+  }
+
+  static Future<bool> _isReachable(String host) async {
+    try {
+      await http
+          .get(Uri.parse('http://$host:5000/api'))
+          .timeout(const Duration(milliseconds: 1500));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static String? token;
 
   /// Timeout default panggilan API agar UI tidak menggantung.
@@ -44,6 +76,64 @@ class ApiService {
     if (path.isEmpty) return '';
     if (path.startsWith('http://') || path.startsWith('https://')) return path;
     return path.startsWith('/') ? '$origin$path' : '$origin/$path';
+  }
+
+  /// ID perangkat stabil per instalasi aplikasi untuk deteksi login.
+  static Future<String> getOrCreateDeviceId() async {
+    final prefs = await SharedPreferences.getInstance();
+    final existing = prefs.getString('device_id');
+    if (existing != null && existing.isNotEmpty) return existing;
+    final random = Random.secure().nextInt(0x7fffffff);
+    final id = 'dev-${DateTime.now().millisecondsSinceEpoch}-$random';
+    await prefs.setString('device_id', id);
+    return id;
+  }
+
+  static String get currentDeviceName {
+    if (kIsWeb) return 'Web Browser';
+    switch (defaultTargetPlatform) {
+      case TargetPlatform.android:
+        return 'Perangkat Android';
+      case TargetPlatform.iOS:
+        return 'Perangkat iOS';
+      default:
+        return 'Perangkat';
+    }
+  }
+
+  // ================= PERANGKAT LOGIN =================
+  static Future<List<Map<String, dynamic>>> fetchLoginDevices() async {
+    try {
+      final response = await http
+          .get(Uri.parse('$baseUrl/auth/devices'), headers: headers)
+          .timeout(_apiTimeout);
+      if (response.statusCode == 200) {
+        final Map<String, dynamic> body = json.decode(response.body);
+        final dynamic data = body['data'];
+        if (data is List) {
+          return data.map((e) => Map<String, dynamic>.from(e)).toList();
+        }
+      }
+    } catch (e) {
+      if (kDebugMode) debugPrint('API Error fetchLoginDevices: $e');
+    }
+    return [];
+  }
+
+  static Future<bool> logoutOtherDevices(String deviceId) async {
+    try {
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/auth/devices/logout-others'),
+            headers: headers,
+            body: json.encode({'device_id': deviceId}),
+          )
+          .timeout(_apiTimeout);
+      return response.statusCode == 200;
+    } catch (e) {
+      if (kDebugMode) debugPrint('API Error logoutOtherDevices: $e');
+      return false;
+    }
   }
 
   static MediaType _imageMediaType(String filePath) {
@@ -1040,6 +1130,10 @@ class ApiService {
     String? avatarUrl,
   }) async {
     try {
+      final deviceId = await getOrCreateDeviceId();
+      final platform = kIsWeb
+          ? 'web'
+          : (defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android');
       final response = await http
           .post(
             Uri.parse('$baseUrl/auth/google'),
@@ -1049,6 +1143,9 @@ class ApiService {
               'email': email.trim().toLowerCase(),
               'name': name.trim(),
               if (avatarUrl != null && avatarUrl.isNotEmpty) 'avatarUrl': avatarUrl,
+              'device_id': deviceId,
+              'device_name': currentDeviceName,
+              'platform': platform,
             }),
           )
           .timeout(const Duration(seconds: 10));
