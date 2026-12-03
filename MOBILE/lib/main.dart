@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'package:provider/provider.dart';
 import 'navigation/app_router.dart';
 import 'navigation/navigator_key.dart';
+import 'services/api_service.dart';
 import 'services/auth_provider.dart';
 import 'services/database_service.dart';
 import 'services/preferences_service.dart';
@@ -20,6 +22,9 @@ void main() async {
 
   await initializeDateFormatting('id_ID', null);
 
+  // Pilih host backend yang bisa dijangkau (emulator vs HP fisik).
+  await ApiService.initialize();
+
   // Inisialisasi push notification lokal
   await NotificationService.instance.init();
 
@@ -35,6 +40,12 @@ void main() async {
   // Inisialisasi push notification remote (FCM) dan sinkronkan token ke backend
   // bila pengguna sudah login. Dilewati aman jika Firebase belum dikonfigurasi.
   await NotificationService.instance.initFcm();
+
+  // Pantau notifikasi server (admin, login perangkat baru) agar ikut tampil
+  // di notification center perangkat.
+  if (authProvider.isLoggedIn) {
+    unawaited(NotificationService.instance.startNotificationPolling());
+  }
 
   runApp(
     MultiProvider(

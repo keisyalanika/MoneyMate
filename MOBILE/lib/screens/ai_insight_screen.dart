@@ -241,12 +241,16 @@ class _AiInsightScreenState extends State<AiInsightScreen> with SingleTickerProv
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
-                        'Kondisi Keuangan Kamu',
-                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF2C1A14)),
+                      const Expanded(
+                        child: Text(
+                          'Kondisi Keuangan Kamu',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF2C1A14)),
+                        ),
                       ),
+                      const SizedBox(width: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                         decoration: BoxDecoration(color: statusBg, borderRadius: BorderRadius.circular(12)),

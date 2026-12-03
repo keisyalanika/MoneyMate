@@ -7,6 +7,9 @@ export interface CreateBudgetData {
   amount: number;
   month: number;
   year: number;
+  period_type?: string;
+  start_date?: Date | null;
+  end_date?: Date | null;
 }
 
 export interface UpdateBudgetData {

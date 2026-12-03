@@ -88,6 +88,7 @@ model User {
   aiUsageLogs      AiUsageLog[]
   notificationCampaigns NotificationCampaign[]
   deviceTokens     DeviceToken[]
+  devices          UserDevice[]
 
   @@map("users")
 }
@@ -176,19 +177,24 @@ model Transaction {
 // ============================================
 
 model Budget {
-  id         Int      @id @default(autoincrement())
-  userId     Int      @map("user_id")
-  categoryId Int      @map("category_id")
-  amount     Decimal  @db.Decimal(12, 2)
+  id         Int       @id @default(autoincrement())
+  userId     Int       @map("user_id")
+  categoryId Int       @map("category_id")
+  amount     Decimal   @db.Decimal(12, 2)
   month      Int
   year       Int
-  isActive   Boolean? @default(true) @map("is_active")
-  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamp(0)
+  // Periode anggaran: "monthly" | "weekly" | "custom".
+  // startDate/endDate menentukan rentang pemakaian yang dihitung.
+  periodType String    @default("monthly") @map("period_type") @db.VarChar(20)
+  startDate  DateTime? @map("start_date") @db.Date
+  endDate    DateTime? @map("end_date") @db.Date
+  isActive   Boolean?  @default(true) @map("is_active")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamp(0)
 
   user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   category Category @relation(fields: [categoryId], references: [id])
 
-  @@unique([userId, categoryId, month, year], map: "unique_budget")
+  @@unique([userId, categoryId, periodType, startDate], map: "unique_budget_period")
   @@map("budgets")
 }
 
@@ -426,4 +432,25 @@ model DeviceToken {
 
   @@index([userId], map: "idx_device_tokens_user")
   @@map("device_tokens")
+}
+
+// ============================================
+// USER DEVICES (Deteksi Login Perangkat)
+// ============================================
+
+model UserDevice {
+  id          Int      @id @default(autoincrement())
+  userId      Int      @map("user_id")
+  deviceId    String   @map("device_id") @db.VarChar(128)
+  deviceName  String?  @map("device_name") @db.VarChar(120)
+  platform    String   @default("android") @db.VarChar(20)
+  ipAddress   String?  @map("ip_address") @db.VarChar(64)
+  lastLoginAt DateTime @default(now()) @map("last_login_at") @db.Timestamp(0)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamp(0)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, deviceId], map: "uniq_user_device")
+  @@index([userId], map: "idx_user_devices_user")
+  @@map("user_devices")
 }

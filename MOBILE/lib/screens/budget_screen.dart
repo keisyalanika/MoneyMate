@@ -142,6 +142,8 @@ class _BudgetScreenState extends State<BudgetScreen> {
       'icon': budget.categoryIcon,
       'month': _currentDate.month,
       'year': _currentDate.year,
+      'periodType': budget.periodType,
+      'periodLabel': budget.periodLabel,
       'iconBg': _iconBackgrounds[colorIndex],
       'limit': limit,
       'spent': spent,
@@ -642,6 +644,37 @@ class _BudgetScreenState extends State<BudgetScreen> {
     final expenseCategories = _expenseCategories;
     String? selectedCategoryId =
         expenseCategories.isEmpty ? null : expenseCategories.first.id;
+    String selectedPeriod = 'monthly';
+    DateTime? periodStart;
+    DateTime? periodEnd;
+
+    String formatShortDate(DateTime date) {
+      const months = [
+        'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+        'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+      ];
+      return '${date.day} ${months[date.month - 1]} ${date.year}';
+    }
+
+    Future<void> pickPeriodRange(StateSetter setSheetState) async {
+      final now = DateTime.now();
+      final picked = await showDateRangePicker(
+        context: context,
+        firstDate: DateTime(now.year - 2),
+        lastDate: DateTime(now.year + 3),
+        initialDateRange: periodStart != null && periodEnd != null
+            ? DateTimeRange(start: periodStart!, end: periodEnd!)
+            : DateTimeRange(start: now, end: now.add(const Duration(days: 6))),
+        helpText: 'Pilih periode anggaran',
+        saveText: 'Pilih',
+      );
+      if (picked != null) {
+        setSheetState(() {
+          periodStart = picked.start;
+          periodEnd = picked.end;
+        });
+      }
+    }
 
     showModalBottomSheet(
       context: context,
@@ -688,7 +721,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                   ),
                   const SizedBox(height: 4),
                   const Text(
-                    'Tentukan batas pengeluaran kategori bulanan Anda.',
+                    'Tentukan batas pengeluaran dan periode anggaran Anda.',
                     style: TextStyle(fontSize: 12, color: Color(0xFF8C827A)),
                   ),
                   const SizedBox(height: 18),
@@ -826,6 +859,90 @@ class _BudgetScreenState extends State<BudgetScreen> {
                   ),
                   const SizedBox(height: 18),
 
+                  // Periode anggaran
+                  const Text(
+                    'PERIODE ANGGARAN',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 0.6,
+                      color: Color(0xFF2E150D),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      _buildQuickAddChip(
+                        'Bulanan',
+                        () => setSheetState(() => selectedPeriod = 'monthly'),
+                        selectedPeriod == 'monthly',
+                      ),
+                      const SizedBox(width: 8),
+                      _buildQuickAddChip(
+                        'Mingguan',
+                        () => setSheetState(() {
+                          selectedPeriod = 'weekly';
+                          final now = DateTime.now();
+                          periodStart ??= now;
+                          periodEnd ??= now.add(const Duration(days: 6));
+                        }),
+                        selectedPeriod == 'weekly',
+                      ),
+                      const SizedBox(width: 8),
+                      _buildQuickAddChip(
+                        'Custom',
+                        () async {
+                          setSheetState(() => selectedPeriod = 'custom');
+                          await pickPeriodRange(setSheetState);
+                        },
+                        selectedPeriod == 'custom',
+                      ),
+                    ],
+                  ),
+                  if (selectedPeriod != 'monthly') ...[
+                    const SizedBox(height: 10),
+                    InkWell(
+                      onTap: () => pickPeriodRange(setSheetState),
+                      borderRadius: BorderRadius.circular(14),
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: const Color(0xFFE5DDD5)),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.calendar_month_outlined,
+                                size: 18, color: Color(0xFF8C381E)),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                periodStart != null && periodEnd != null
+                                    ? '${formatShortDate(periodStart!)} – ${formatShortDate(periodEnd!)}'
+                                    : 'Pilih tanggal mulai & selesai',
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  color: Color(0xFF2E150D),
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            const Icon(Icons.chevron_right, size: 18, color: Color(0xFF8C827A)),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Ketuk untuk memilih rentang tanggal.',
+                      style: TextStyle(fontSize: 11, color: Color(0xFF8C827A)),
+                    ),
+                  ],
+                  const SizedBox(height: 18),
+
                   // Peringatan Batas Pemakaian
                   Container(
                     padding: const EdgeInsets.all(14),
@@ -923,11 +1040,39 @@ class _BudgetScreenState extends State<BudgetScreen> {
                               orElse: () => null,
                             );
 
+                        if (selectedPeriod == 'custom' &&
+                            (periodStart == null || periodEnd == null)) {
+                          ScaffoldMessenger.of(ctx).showSnackBar(
+                            const SnackBar(content: Text('Pilih rentang tanggal anggaran terlebih dahulu')),
+                          );
+                          return;
+                        }
+
+                        final now = DateTime.now();
+                        final DateTime periodStartValue;
+                        final DateTime periodEndValue;
+                        if (selectedPeriod == 'monthly') {
+                          periodStartValue =
+                              DateTime(_currentDate.year, _currentDate.month, 1);
+                          periodEndValue =
+                              DateTime(_currentDate.year, _currentDate.month + 1, 0);
+                        } else {
+                          periodStartValue = periodStart ?? now;
+                          periodEndValue = periodEnd ?? periodStartValue;
+                        }
+                        String dateOnly(DateTime date) =>
+                            '${date.year.toString().padLeft(4, '0')}-'
+                            '${date.month.toString().padLeft(2, '0')}-'
+                            '${date.day.toString().padLeft(2, '0')}';
+
                         final ok = await ApiService.addBudget({
                           'category_id': int.tryParse(selectedCategoryId!) ?? 0,
                           'amount': finalLimit,
-                          'month': _currentDate.month,
-                          'year': _currentDate.year,
+                          'period_type': selectedPeriod,
+                          'start_date': dateOnly(periodStartValue),
+                          'end_date': dateOnly(periodEndValue),
+                          'month': periodStartValue.month,
+                          'year': periodStartValue.year,
                         });
                         if (!ctx.mounted) return;
                         if (!ok) {
@@ -1397,7 +1542,9 @@ class _BudgetScreenState extends State<BudgetScreen> {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              'Batas: ${_formatRupiah(category['limit'])} / bulan',
+                              'Batas: ${_formatRupiah(category['limit'])} • ${category['periodLabel'] ?? 'Bulanan'}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: const TextStyle(fontSize: 11, color: Color(0xFF8C827A)),
                             ),
                           ],
@@ -1798,10 +1945,10 @@ class _BudgetScreenState extends State<BudgetScreen> {
                           const SizedBox(height: 12),
 
                           Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
-                              Column(
+                              Expanded(
+                                child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Row(
@@ -1837,7 +1984,9 @@ class _BudgetScreenState extends State<BudgetScreen> {
                                     style: const TextStyle(color: Colors.white70, fontSize: 11),
                                   ),
                                 ],
+                                ),
                               ),
+                              const SizedBox(width: 12),
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                                 decoration: BoxDecoration(
@@ -2188,7 +2337,9 @@ class _BudgetScreenState extends State<BudgetScreen> {
                                         ),
                                         const SizedBox(height: 2),
                                         Text(
-                                          'Batas: ${_formatRupiah(limit)}',
+                                          'Batas: ${_formatRupiah(limit)} • ${item['periodLabel'] ?? 'Bulanan'}',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
                                           style: const TextStyle(fontSize: 11, color: Color(0xFF8C827A)),
                                         ),
                                       ],

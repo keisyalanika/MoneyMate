@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../utils/theme.dart';
 import '../services/auth_provider.dart';
+import '../services/api_service.dart';
 import '../navigation/app_router.dart';
 
 class SecurityScreen extends StatefulWidget {
@@ -15,6 +16,8 @@ class SecurityScreen extends StatefulWidget {
 class _SecurityScreenState extends State<SecurityScreen> {
   bool _loginAlertEnabled = true;
   bool _isLoading = true;
+  String _deviceId = '';
+  List<Map<String, dynamic>> _devices = [];
 
   @override
   void initState() {
@@ -25,15 +28,32 @@ class _SecurityScreenState extends State<SecurityScreen> {
   Future<void> _loadSecurityPreferences() async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      final deviceId = await ApiService.getOrCreateDeviceId();
+      final devices = await ApiService.fetchLoginDevices();
       if (!mounted) return;
       setState(() {
         _loginAlertEnabled = prefs.getBool('security_login_alert') ?? true;
+        _deviceId = deviceId;
+        _devices = devices;
         _isLoading = false;
       });
     } catch (_) {
       if (!mounted) return;
       setState(() => _isLoading = false);
     }
+  }
+
+  String _formatLastLogin(dynamic value) {
+    final parsed = DateTime.tryParse('${value ?? ''}');
+    if (parsed == null) return 'Baru saja';
+    final local = parsed.toLocal();
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+      'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+    ];
+    final hour = local.hour.toString().padLeft(2, '0');
+    final minute = local.minute.toString().padLeft(2, '0');
+    return '${local.day} ${months[local.month - 1]} ${local.year} • $hour:$minute';
   }
 
   Future<void> _updateBoolPref(String key, bool value, Function(bool) updateState) async {
@@ -299,15 +319,21 @@ class _SecurityScreenState extends State<SecurityScreen> {
             child: const Text('Batal', style: TextStyle(color: AppColors.textMuted)),
           ),
           ElevatedButton(
-            onPressed: () {
+            onPressed: () async {
               Navigator.pop(ctx);
+              final ok = await ApiService.logoutOtherDevices(_deviceId);
+              if (!mounted) return;
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Berhasil keluar dari semua perangkat lain.'),
-                  backgroundColor: Color(0xFF10B981),
+                SnackBar(
+                  content: Text(ok
+                      ? 'Berhasil keluar dari semua perangkat lain.'
+                      : 'Gagal keluar dari sesi lain. Coba lagi.'),
+                  backgroundColor:
+                      ok ? const Color(0xFF10B981) : const Color(0xFFDC2626),
                   behavior: SnackBarBehavior.floating,
                 ),
               );
+              await _loadSecurityPreferences();
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.primaryBrown,
@@ -492,19 +518,74 @@ class _SecurityScreenState extends State<SecurityScreen> {
                   // 4. Section: Sesi & Perangkat
                   _buildSectionTitle('PERANGKAT TERHUBUNG'),
                   _buildCardGroup([
-                    _buildTileItem(
-                      icon: Icons.phone_android_rounded,
-                      title: 'Perangkat Ini (Mobile)',
-                      subtitle: 'Sesi aktif saat ini di perangkat ini',
-                      trailing: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFE8F5E9),
-                          borderRadius: BorderRadius.circular(8),
+                    if (_devices.isEmpty)
+                      _buildTileItem(
+                        icon: Icons.phone_android_rounded,
+                        title: 'Perangkat Ini (Mobile)',
+                        subtitle: 'Sesi aktif saat ini di perangkat ini',
+                        trailing: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFE8F5E9),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const Text('Aktif',
+                              style: TextStyle(
+                                  color: Color(0xFF27AE60),
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold)),
                         ),
-                        child: const Text('Aktif', style: TextStyle(color: Color(0xFF27AE60), fontSize: 11, fontWeight: FontWeight.bold)),
-                      ),
-                    ),
+                      )
+                    else
+                      ..._devices.asMap().entries.expand((entry) {
+                        final index = entry.key;
+                        final device = entry.value;
+                        final isCurrent =
+                            (device['device_id']?.toString() ?? '') == _deviceId;
+                        final platform =
+                            (device['platform'] ?? 'android').toString();
+                        final name =
+                            (device['device_name']?.toString() ?? '').trim();
+                        final rows = <Widget>[
+                          _buildTileItem(
+                            icon: platform == 'ios'
+                                ? Icons.phone_iphone_rounded
+                                : Icons.phone_android_rounded,
+                            title: name.isEmpty ? 'Perangkat' : name,
+                            subtitle: isCurrent
+                                ? 'Perangkat ini • Login ${_formatLastLogin(device['last_login_at'])}'
+                                : 'Login terakhir ${_formatLastLogin(device['last_login_at'])}',
+                            trailing: isCurrent
+                                ? Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 8, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFE8F5E9),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: const Text('Aktif',
+                                        style: TextStyle(
+                                            color: Color(0xFF27AE60),
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.bold)),
+                                  )
+                                : Text(
+                                    platform.toUpperCase(),
+                                    style: const TextStyle(
+                                        color: AppColors.textMuted,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold),
+                                  ),
+                          ),
+                        ];
+                        if (index < _devices.length - 1) {
+                          rows.add(const Divider(
+                              height: 1,
+                              indent: 56,
+                              color: Color(0xFFF0E5D8)));
+                        }
+                        return rows;
+                      }),
                     const Divider(height: 1, indent: 56, color: Color(0xFFF0E5D8)),
                     _buildTileItem(
                       icon: Icons.devices_other_rounded,

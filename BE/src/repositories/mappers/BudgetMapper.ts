@@ -1,6 +1,13 @@
 import { Budget, DbBool } from '../../types';
 import { nullable, toFlag, toNumber } from './MapperHelpers';
 
+const toDateOnly = (value: Date | string | null | undefined): string | null => {
+  if (!value) return null;
+  if (typeof value === 'string') return value.slice(0, 10);
+  const iso = value.toISOString();
+  return iso.slice(0, 10);
+};
+
 export interface BudgetRow {
   id: number;
   userId: number;
@@ -8,6 +15,9 @@ export interface BudgetRow {
   amount: unknown;
   month: number;
   year: number;
+  periodType?: string | null;
+  startDate?: Date | null;
+  endDate?: Date | null;
   isActive: boolean | null;
   createdAt: Date;
   category?: { name: string; icon: string | null } | null;
@@ -22,6 +32,9 @@ export interface BudgetRawRow {
   amount: unknown;
   month: number;
   year: number;
+  period_type?: string | null;
+  start_date?: Date | string | null;
+  end_date?: Date | string | null;
   is_active: number | boolean | null;
   created_at: Date;
   category_name: string | null;
@@ -45,6 +58,9 @@ export const toBudget = (row: BudgetRow): Budget => ({
   amount: toNumber(row.amount),
   month: row.month,
   year: row.year,
+  period_type: row.periodType ?? 'monthly',
+  start_date: toDateOnly(row.startDate),
+  end_date: toDateOnly(row.endDate),
   is_active: toFlag(row.isActive) as DbBool,
   created_at: row.createdAt,
   category_name: nullable(row.category?.name),
@@ -63,6 +79,9 @@ export const toBudgetResult = (row: BudgetRawRow): BudgetResult => {
     amount,
     month: row.month,
     year: row.year,
+    period_type: row.period_type ?? 'monthly',
+    start_date: toDateOnly(row.start_date),
+    end_date: toDateOnly(row.end_date),
     is_active: toFlag(Boolean(row.is_active)) as DbBool,
     created_at: row.created_at,
     category_name: nullable(row.category_name),

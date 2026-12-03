@@ -33,6 +33,7 @@ import { SettingsRepository } from './SettingsRepository';
 import { AuditRepository } from './AuditRepository';
 import { SummaryRepository } from './SummaryRepository';
 import { DeviceTokenRepository } from './DeviceTokenRepository';
+import { UserDeviceRepository } from './UserDeviceRepository';
 
 export {
   UserRepository,
@@ -49,6 +50,7 @@ export {
   AuditRepository,
   SummaryRepository,
   DeviceTokenRepository,
+  UserDeviceRepository,
 };
 
 export const userRepository = new UserRepository();
@@ -65,3 +67,4 @@ export const settingsRepository = new SettingsRepository();
 export const auditRepository = new AuditRepository();
 export const summaryRepository = new SummaryRepository();
 export const deviceTokenRepository = new DeviceTokenRepository();
+export const userDeviceRepository = new UserDeviceRepository();

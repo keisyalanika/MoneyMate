@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'dart:async';
 import 'dart:io';
@@ -215,11 +216,25 @@ class AuthProvider with ChangeNotifier {
     final normalizedEmail = email.trim().toLowerCase();
 
     try {
+      final deviceId = await ApiService.getOrCreateDeviceId();
+      final prefs = await SharedPreferences.getInstance();
+      final loginAlertEnabled =
+          prefs.getBool('security_login_alert') ?? true;
+      final platform = kIsWeb
+          ? 'web'
+          : (defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android');
       final response = await http
           .post(
             Uri.parse('${ApiService.baseUrl}/auth/login'),
             headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({'email': normalizedEmail, 'password': password}),
+            body: jsonEncode({
+              'email': normalizedEmail,
+              'password': password,
+              'device_id': deviceId,
+              'device_name': ApiService.currentDeviceName,
+              'platform': platform,
+              'login_alert_enabled': loginAlertEnabled,
+            }),
           )
           .timeout(const Duration(seconds: 8));
 
@@ -240,6 +255,8 @@ class AuthProvider with ChangeNotifier {
         ApiService.setActiveAccount(_userEmail);
         await _saveSessionToPrefs();
         await _syncPushToken();
+        unawaited(NotificationService.instance
+            .startNotificationPolling(resetBaseline: true));
         await refreshFinance();
         notifyListeners();
         return {'success': true, 'message': 'Login berhasil'};
@@ -323,6 +340,8 @@ class AuthProvider with ChangeNotifier {
           ApiService.setActiveAccount(_userEmail);
           await _saveSessionToPrefs();
           await _syncPushToken();
+          unawaited(NotificationService.instance
+              .startNotificationPolling(resetBaseline: true));
           await refreshFinance();
           notifyListeners();
 
@@ -480,6 +499,7 @@ class AuthProvider with ChangeNotifier {
     } catch (e) {
       debugPrint('[AuthProvider] unregisterDevice error: $e');
     }
+    unawaited(NotificationService.instance.stopNotificationPolling(clearSeen: true));
 
     // Jangan biarkan transaksi akun sebelumnya tampil di akun berikutnya.
     newTransactionNotifier.value = null;

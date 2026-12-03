@@ -112,15 +112,22 @@ export const TOOL_DECLARATIONS: any[] = [
   {
     name: "propose_budget",
     description:
-      "Usulkan pembuatan/perubahan budget bulanan kategori. Tidak menyimpan sebelum dikonfirmasi pengguna. Gunakan category_name (nama kategori), bukan ID; panggil get_categories bila perlu memastikan nama kategori.",
+      "Usulkan pembuatan/perubahan budget kategori dengan periode fleksibel (bulanan, mingguan, atau custom rentang tanggal). Tidak menyimpan sebelum dikonfirmasi pengguna. Gunakan category_name (nama kategori), bukan ID; panggil get_categories bila perlu memastikan nama kategori. Untuk periode mingguan/custom, isi period_type dan start_date/end_date (atau duration_days).",
     parameters: {
       type: Type.OBJECT,
       properties: {
         category_id: { type: Type.NUMBER, description: "ID kategori (opsional jika category_name diisi)" },
         category_name: { type: Type.STRING, description: "Nama kategori, contoh: Makanan & Minuman" },
         amount: { type: Type.NUMBER, description: "Nominal budget rupiah" },
-        month: { type: Type.NUMBER, description: "Bulan 1-12 (default bulan ini)" },
-        year: { type: Type.NUMBER, description: "Tahun (default tahun ini)" },
+        period_type: {
+          type: Type.STRING,
+          description: "Periode anggaran: 'monthly' (bulan), 'weekly' (minggu), atau 'custom' (rentang tanggal). Default 'monthly'.",
+        },
+        start_date: { type: Type.STRING, description: "Tanggal mulai format YYYY-MM-DD (untuk mingguan/custom)" },
+        end_date: { type: Type.STRING, description: "Tanggal selesai format YYYY-MM-DD (opsional untuk custom)" },
+        duration_days: { type: Type.NUMBER, description: "Jumlah hari periode (untuk custom/mingguan), mis. 7 untuk seminggu" },
+        month: { type: Type.NUMBER, description: "Bulan 1-12 (default bulan ini, dipakai untuk bulanan)" },
+        year: { type: Type.NUMBER, description: "Tahun (default tahun ini, dipakai untuk bulanan)" },
       },
       required: ["amount"],
     },
@@ -130,6 +137,17 @@ export const TOOL_DECLARATIONS: any[] = [
 function numberArg(value: unknown): number | undefined {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+function dateOnlyArg(value: unknown): string | undefined {
+  const text = String(value ?? "").slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : undefined;
+}
+
+function addDays(dateStr: string, days: number): string {
+  const date = new Date(`${dateStr}T00:00:00.000Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
 }
 
 /**
@@ -424,11 +442,43 @@ export async function executeWriteTool(
     if (!categoryId) {
       throw AppError.badRequest("Kategori budget belum dipilih.", "INVALID_CATEGORY");
     }
+
     const now = new Date();
+    const requestedPeriod = String(args.period_type ?? "monthly").toLowerCase();
+    const periodType = ["monthly", "weekly", "custom"].includes(requestedPeriod)
+      ? requestedPeriod
+      : "monthly";
+    const durationDays = numberArg(args.duration_days);
+
+    let startDate = dateOnlyArg(args.start_date);
+    let endDate = dateOnlyArg(args.end_date);
+
+    if (!startDate && periodType === "monthly") {
+      const month = numberArg(args.month) ?? now.getUTCMonth() + 1;
+      const year = numberArg(args.year) ?? now.getUTCFullYear();
+      startDate = `${year}-${String(month).padStart(2, "0")}-01`;
+    }
+    if (!startDate) startDate = now.toISOString().slice(0, 10);
+
+    const start = new Date(`${startDate}T00:00:00.000Z`);
+    if (periodType === "monthly") {
+      endDate = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 0))
+        .toISOString()
+        .slice(0, 10);
+    } else if (periodType === "weekly") {
+      if (!endDate) endDate = addDays(startDate, Math.max(1, durationDays ?? 7) - 1);
+    } else {
+      if (!endDate && durationDays) endDate = addDays(startDate, Math.max(1, durationDays) - 1);
+      if (!endDate) endDate = startDate;
+    }
+
     payload.amount = amount;
     payload.category_id = categoryId;
-    payload.month = numberArg(args.month) ?? now.getMonth() + 1;
-    payload.year = numberArg(args.year) ?? now.getFullYear();
+    payload.period_type = periodType;
+    payload.start_date = startDate;
+    payload.end_date = endDate;
+    payload.month = start.getUTCMonth() + 1;
+    payload.year = start.getUTCFullYear();
     payload.category_name =
       (await categoryRepository.findById(categoryId))?.name ??
       String(args.category_name ?? "");

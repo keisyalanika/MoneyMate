@@ -1,5 +1,26 @@
 import { budgetRepository, notificationRepository } from '../repositories';
 
+const toDateOnly = (value?: string | Date | null): Date | null => {
+  if (!value) return null;
+  if (value instanceof Date) {
+    return new Date(`${value.toISOString().slice(0, 10)}T00:00:00.000Z`);
+  }
+  const text = String(value).slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return null;
+  return new Date(`${text}T00:00:00.000Z`);
+};
+
+export interface CreateBudgetInput {
+  user_id: number;
+  category_id: number;
+  amount: number;
+  period_type?: string;
+  start_date?: string | Date | null;
+  end_date?: string | Date | null;
+  month?: number;
+  year?: number;
+}
+
 export class BudgetService {
   constructor(
     private readonly budgets = budgetRepository,
@@ -14,14 +35,43 @@ export class BudgetService {
     return this.budgets.findAll();
   }
 
-  createBudget(data: {
-    user_id: number;
-    category_id: number;
-    amount: number;
-    month: number;
-    year: number;
-  }) {
-    return this.budgets.upsert(data);
+  async createBudget(data: CreateBudgetInput) {
+    const now = new Date();
+    const periodType = ['monthly', 'weekly', 'custom'].includes(data.period_type ?? '')
+      ? (data.period_type as string)
+      : 'monthly';
+
+    let start = toDateOnly(data.start_date);
+    let end = toDateOnly(data.end_date);
+
+    if (!start && periodType === 'monthly' && data.month && data.year) {
+      start = new Date(Date.UTC(data.year, data.month - 1, 1));
+    }
+    if (!start) {
+      start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+    }
+
+    if (periodType === 'monthly') {
+      end = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 0));
+    } else if (periodType === 'weekly') {
+      if (!end) {
+        end = new Date(start);
+        end.setUTCDate(end.getUTCDate() + 6);
+      }
+    } else if (!end || end < start) {
+      end = start;
+    }
+
+    return this.budgets.upsert({
+      user_id: data.user_id,
+      category_id: data.category_id,
+      amount: data.amount,
+      month: start.getUTCMonth() + 1,
+      year: start.getUTCFullYear(),
+      period_type: periodType,
+      start_date: start,
+      end_date: end,
+    });
   }
 
   updateBudget(id: number, data: { amount?: number; is_active?: boolean }) {

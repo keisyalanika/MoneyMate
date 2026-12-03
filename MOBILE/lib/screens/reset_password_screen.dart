@@ -347,18 +347,23 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
 
             // Input Konfirmasi Kata Sandi Baru
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
-                  'Konfirmasi Kata Sandi Baru',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.textDark,
-                    fontSize: 13,
+                const Expanded(
+                  child: Text(
+                    'Konfirmasi Kata Sandi Baru',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.textDark,
+                      fontSize: 13,
+                    ),
                   ),
                 ),
-                if (_passController2.text.isNotEmpty)
+                if (_passController2.text.isNotEmpty) ...[
+                  const SizedBox(width: 8),
                   Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
                         _isMatch ? Icons.check_circle : Icons.cancel_outlined,
@@ -380,6 +385,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                       ),
                     ],
                   ),
+                ],
               ],
             ),
             const SizedBox(height: 8),
@@ -441,11 +447,13 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                   color: AppColors.accentOrange,
                 ),
                 SizedBox(width: 6),
-                Text(
-                  'Sandi terenkripsi penuh standar keamanan perbankan',
-                  style: TextStyle(
-                    color: AppColors.textMuted,
-                    fontSize: 11,
+                Expanded(
+                  child: Text(
+                    'Sandi terenkripsi penuh standar keamanan perbankan',
+                    style: TextStyle(
+                      color: AppColors.textMuted,
+                      fontSize: 11,
+                    ),
                   ),
                 ),
               ],

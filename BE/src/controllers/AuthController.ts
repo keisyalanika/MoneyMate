@@ -3,7 +3,7 @@ import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import { OAuth2Client } from 'google-auth-library';
 import { generateToken } from '../utils/jwt';
-import { userService } from '../services';
+import { userService, deviceService, notificationService } from '../services';
 import { AuthRequest } from '../middleware/authMiddleware';
 import { asyncHandler } from '../middleware/asyncHandler';
 import { AppError } from '../errors/AppError';
@@ -44,6 +44,44 @@ const googleClient = new OAuth2Client();
 export class AuthController {
   constructor(private readonly users = userService) {}
 
+  /**
+   * Catat perangkat yang dipakai login dan kirim notifikasi bila ada login
+   * dari perangkat baru selain perangkat yang sudah dikenal.
+   */
+  private async trackDevice(req: Request, user: { id: number }): Promise<void> {
+    const deviceId = String(req.body?.device_id ?? '').trim();
+    if (!deviceId) return;
+
+    const platform = String(req.body?.platform ?? 'android').toLowerCase();
+    const deviceName =
+      String(req.body?.device_name ?? '').trim() ||
+      (platform === 'ios' ? 'Perangkat iOS' : 'Perangkat Android');
+    const forwarded = req.headers['x-forwarded-for'];
+    const ipAddress = Array.isArray(forwarded)
+      ? forwarded[0]
+      : (forwarded ? String(forwarded).split(',')[0] : req.ip) || null;
+
+    try {
+      const result = await deviceService.trackLogin(user.id, {
+        deviceId,
+        deviceName,
+        platform,
+        ipAddress,
+      });
+
+      if (result.isNewDevice && result.hadOtherDevices && req.body?.login_alert_enabled !== false) {
+        await notificationService.createNotification({
+          user_id: user.id,
+          title: 'Login dari perangkat baru',
+          message: `Akunmu baru saja login di ${deviceName}. Jika bukan kamu, segera ubah kata sandi di menu Keamanan.`,
+        });
+      }
+    } catch (error) {
+      // Jangan gagalkan login hanya karena pencatatan perangkat bermasalah.
+      console.warn('[AUTH] Gagal mencatat perangkat:', (error as Error).message);
+    }
+  }
+
   // ---- LOGIN ----
   login = asyncHandler(async (req: Request, res: Response) => {
     const { email, password } = req.body;
@@ -74,6 +112,8 @@ export class AuthController {
         'INVALID_CREDENTIALS'
       );
     }
+
+    await this.trackDevice(req, user);
 
     // Response flat dipertahankan: FE & MOBILE membaca token/nama di root.
     return AppBaseResponse.raw(res, {
@@ -195,6 +235,8 @@ export class AuthController {
       throw AppError.internal('Gagal memproses data akun pengguna Google', 'AUTH_ERROR');
     }
 
+    await this.trackDevice(req, user);
+
     const token = generateToken(String(user.id), user.role);
 
     return AppBaseResponse.raw(res, {
@@ -220,6 +262,34 @@ export class AuthController {
       throw AppError.notFound('User not found', 'USER_NOT_FOUND');
     }
     return AppBaseResponse.raw(res, user);
+  });
+
+  // ---- GET LOGIN DEVICES ----
+  getDevices = asyncHandler(async (req: AuthRequest, res: Response) => {
+    const devices = await deviceService.listDevices(req.user!.id);
+    return AppBaseResponse.success(
+      res,
+      devices.map((device) => ({
+        id: device.id,
+        device_id: device.deviceId,
+        device_name: device.deviceName || 'Perangkat',
+        platform: device.platform,
+        ip_address: device.ipAddress || '',
+        last_login_at: device.lastLoginAt,
+        created_at: device.createdAt,
+      })),
+      'Devices retrieved successfully'
+    );
+  });
+
+  // ---- LOGOUT OTHER DEVICES ----
+  removeOtherDevices = asyncHandler(async (req: AuthRequest, res: Response) => {
+    const deviceId = String(req.body?.device_id ?? '').trim();
+    if (!deviceId) {
+      throw AppError.badRequest('device_id wajib diisi', 'VALIDATION_ERROR');
+    }
+    const removed = await deviceService.removeOtherDevices(req.user!.id, deviceId);
+    return AppBaseResponse.success(res, { removed }, 'Berhasil keluar dari sesi lain');
   });
 
   // ---- UPDATE PROFILE ----
