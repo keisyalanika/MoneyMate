@@ -60,8 +60,50 @@ export class CategoryRepository extends BaseRepository implements ICategoryRepos
 
   async remove(id: number): Promise<boolean> {
     try {
-      await this.db.category.delete({ where: { id } });
-      return true;
+      return await this.db.$transaction(async (tx) => {
+        const target = await tx.category.findUnique({ where: { id } });
+        if (!target) return false;
+
+        // Kategori yang masih dipakai transaksi tidak bisa dihapus langsung
+        // karena foreign key bersifat RESTRICT. Pindahkan transaksinya ke
+        // kategori cadangan bertipe sama agar riwayat pengguna tidak hilang.
+        const transactionCount = await tx.transaction.count({ where: { categoryId: id } });
+        if (transactionCount > 0) {
+          let fallback = await tx.category.findFirst({
+            where: {
+              id: { not: id },
+              type: target.type,
+              name: { contains: 'lainnya', mode: 'insensitive' },
+            },
+            orderBy: { id: 'asc' },
+          });
+
+          if (!fallback) {
+            fallback = await tx.category.create({
+              data: {
+                name:
+                  target.type === 'income'
+                    ? 'Lainnya (Pemasukan)'
+                    : 'Lainnya (Pengeluaran)',
+                type: target.type,
+                icon: target.icon ?? 'tag',
+              },
+            });
+          }
+
+          await tx.transaction.updateMany({
+            where: { categoryId: id },
+            data: { categoryId: fallback.id },
+          });
+        }
+
+        // Anggaran yang menunjuk kategori ini ikut dihapus. Tidak dipindahkan
+        // karena ada unique (user, kategori, periode) yang rawan bentrok.
+        await tx.budget.deleteMany({ where: { categoryId: id } });
+
+        await tx.category.delete({ where: { id } });
+        return true;
+      });
     } catch (error) {
       if ((error as { code?: string }).code === 'P2025') return false;
       throw error;

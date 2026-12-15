@@ -1,7 +1,6 @@
 // MoneyMate - Prisma schema
 // Sumber kebenaran struktur database. Nama tabel & kolom sengaja dipetakan
-// persis seperti database MySQL lama (snake_case) agar query mentah yang masih
-// berjalan lewat mysql2 tetap kompatibel selama masa transisi.
+// dalam snake_case agar kontrak query mentah dan response API tetap stabil.
 
 generator client {
   provider     = "prisma-client"
@@ -10,7 +9,7 @@ generator client {
 }
 
 datasource db {
-  provider = "mysql"
+  provider = "postgresql"
 }
 
 // ============================================
@@ -330,7 +329,25 @@ model UserSetting {
 }
 
 // ============================================
-// 13. AUDIT LOGS
+// 13. PASSWORD RESET OTP
+// ============================================
+
+// Disimpan di database (bukan in-memory) agar reset password tetap berjalan
+// di lingkungan serverless seperti Vercel yang tidak punya memori bersama.
+model PasswordResetOtp {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique(map: "password_reset_otps_email_key") @db.VarChar(100)
+  codeHash  String   @map("code_hash") @db.VarChar(255)
+  expiresAt DateTime @map("expires_at") @db.Timestamp(0)
+  attempts  Int      @default(0)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamp(0)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamp(0)
+
+  @@map("password_reset_otps")
+}
+
+// ============================================
+// 14. AUDIT LOGS
 // ============================================
 
 model AuditLog {

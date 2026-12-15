@@ -18,6 +18,7 @@ export * from './interfaces/IReportRepository';
 export * from './interfaces/ISettingsRepository';
 export * from './interfaces/IAuditRepository';
 export * from './interfaces/ISummaryRepository';
+export * from './interfaces/IPasswordResetOtpRepository';
 
 import { UserRepository } from './UserRepository';
 import { CategoryRepository } from './CategoryRepository';
@@ -34,6 +35,7 @@ import { AuditRepository } from './AuditRepository';
 import { SummaryRepository } from './SummaryRepository';
 import { DeviceTokenRepository } from './DeviceTokenRepository';
 import { UserDeviceRepository } from './UserDeviceRepository';
+import { PasswordResetOtpRepository } from './PasswordResetOtpRepository';
 
 export {
   UserRepository,
@@ -51,6 +53,7 @@ export {
   SummaryRepository,
   DeviceTokenRepository,
   UserDeviceRepository,
+  PasswordResetOtpRepository,
 };
 
 export const userRepository = new UserRepository();
@@ -68,3 +71,4 @@ export const auditRepository = new AuditRepository();
 export const summaryRepository = new SummaryRepository();
 export const deviceTokenRepository = new DeviceTokenRepository();
 export const userDeviceRepository = new UserDeviceRepository();
+export const passwordResetOtpRepository = new PasswordResetOtpRepository();

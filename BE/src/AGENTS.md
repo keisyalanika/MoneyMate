@@ -2,7 +2,8 @@
 
 ## Project Overview
 Backend REST API untuk MoneyMate (Pengelola Keuangan Mahasiswa & Portal Admin Kampus).
-Dibangun dengan Node.js, Express, TypeScript, dan MySQL.
+Dibangun dengan Node.js, Express, TypeScript, dan PostgreSQL (Prisma ORM), serta
+dapat dideploy sebagai serverless function di Vercel (entry `api/index.ts`).
 
 ## Folder Structure (Clean Architecture + OOP)
 - `src/config/`: Konfigurasi (`prisma.ts` = Prisma Client singleton, konstanta JWT).

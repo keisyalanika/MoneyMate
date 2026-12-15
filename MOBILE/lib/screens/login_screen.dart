@@ -16,6 +16,11 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   static const MethodChannel _appInfoChannel = MethodChannel('moneymate/app_info');
 
+  /// Google Sign-In hanya ditampilkan jika diaktifkan saat build:
+  /// --dart-define=ENABLE_GOOGLE_SIGN_IN=true
+  static const bool _googleSignInEnabled =
+      bool.fromEnvironment('ENABLE_GOOGLE_SIGN_IN', defaultValue: true);
+
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
@@ -470,78 +475,80 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         const SizedBox(height: 18),
 
-                        // Divider atau masuk dengan
-                        const Row(
-                          children: [
-                            Expanded(child: Divider(color: AppColors.inputBorder)),
-                            Padding(
-                              padding: EdgeInsets.symmetric(horizontal: 12),
-                              child: Text(
-                                'atau masuk dengan',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: AppColors.textMuted,
+                        // Divider + tombol Google hanya tampil bila diaktifkan saat build.
+                        if (_googleSignInEnabled) ...[
+                          const Row(
+                            children: [
+                              Expanded(child: Divider(color: AppColors.inputBorder)),
+                              Padding(
+                                padding: EdgeInsets.symmetric(horizontal: 12),
+                                child: Text(
+                                  'atau masuk dengan',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.textMuted,
+                                  ),
                                 ),
                               ),
-                            ),
-                            Expanded(child: Divider(color: AppColors.inputBorder)),
-                          ],
-                        ),
-                        const SizedBox(height: 16),
-
-                        // Tombol Masuk dengan Google
-                        SizedBox(
-                          width: double.infinity,
-                          height: 50,
-                          child: OutlinedButton(
-                            style: OutlinedButton.styleFrom(
-                              backgroundColor: Colors.white,
-                              side: const BorderSide(color: AppColors.inputBorder),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(16),
-                              ),
-                              elevation: 0,
-                            ),
-                            onPressed: (_isLoading || _isGoogleLoading)
-                                ? null
-                                : _handleGoogleLogin,
-                            child: _isGoogleLoading
-                                ? const SizedBox(
-                                    width: 22,
-                                    height: 22,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2.5,
-                                      valueColor: AlwaysStoppedAnimation<Color>(
-                                          AppColors.primaryBrown),
-                                    ),
-                                  )
-                                : Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Image.asset(
-                                        'assets/google_logo.png',
-                                        width: 20,
-                                        height: 20,
-                                        errorBuilder: (_, __, ___) => const Icon(
-                                          Icons.g_mobiledata,
-                                          size: 26,
-                                          color: Color(0xFF4285F4),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 12),
-                                      const Text(
-                                        'Lanjutkan dengan Google',
-                                        style: TextStyle(
-                                          color: AppColors.textDark,
-                                          fontWeight: FontWeight.w600,
-                                          fontSize: 14,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
+                              Expanded(child: Divider(color: AppColors.inputBorder)),
+                            ],
                           ),
-                        ),
-                        const SizedBox(height: 20),
+                          const SizedBox(height: 16),
+
+                          // Tombol Masuk dengan Google
+                          SizedBox(
+                            width: double.infinity,
+                            height: 50,
+                            child: OutlinedButton(
+                              style: OutlinedButton.styleFrom(
+                                backgroundColor: Colors.white,
+                                side: const BorderSide(color: AppColors.inputBorder),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                                elevation: 0,
+                              ),
+                              onPressed: (_isLoading || _isGoogleLoading)
+                                  ? null
+                                  : _handleGoogleLogin,
+                              child: _isGoogleLoading
+                                  ? const SizedBox(
+                                      width: 22,
+                                      height: 22,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2.5,
+                                        valueColor: AlwaysStoppedAnimation<Color>(
+                                            AppColors.primaryBrown),
+                                      ),
+                                    )
+                                  : Row(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Image.asset(
+                                          'assets/google_logo.png',
+                                          width: 20,
+                                          height: 20,
+                                          errorBuilder: (_, __, ___) => const Icon(
+                                            Icons.g_mobiledata,
+                                            size: 26,
+                                            color: Color(0xFF4285F4),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 12),
+                                        const Text(
+                                          'Lanjutkan dengan Google',
+                                          style: TextStyle(
+                                            color: AppColors.textDark,
+                                            fontWeight: FontWeight.w600,
+                                            fontSize: 14,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                            ),
+                          ),
+                          const SizedBox(height: 20),
+                        ],
 
                         Row(
                           mainAxisAlignment: MainAxisAlignment.center,

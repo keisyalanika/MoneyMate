@@ -70,7 +70,7 @@ MoneyMate/
 
 ### 2. Running Backend (BE)
 
-Backend memakai **Prisma ORM** untuk skema & migrasi database MySQL.
+Backend memakai **Prisma ORM** untuk skema & migrasi database PostgreSQL.
 
 ```bash
 cd BE
@@ -91,7 +91,7 @@ Perintah database yang sering dipakai:
 | `npm run prisma:seed` | Isi ulang data awal (idempotent) |
 | `npm run prisma:studio` | Buka GUI database |
 
-> Catatan: `moneymate_db` harus sudah dibuat (`CREATE DATABASE moneymate_db`), karena Prisma tidak membuat database secara otomatis. Seluruh akses database backend kini lewat Prisma + repository pattern (tidak ada lagi query mentah `mysql2`).
+> Catatan: siapkan database PostgreSQL (mis. Neon), lalu jalankan `npm run prisma:deploy` dengan `DATABASE_URL` yang menunjuk ke database tersebut. Seluruh akses database backend lewat Prisma + repository pattern. Untuk deploy Vercel + Neon (termasuk migrasi data lama), lihat [docs/DEPLOY_VERCEL_NEON.md](docs/DEPLOY_VERCEL_NEON.md).
 
 ### 3. Running Frontend Admin (FE)
 ```bash
@@ -111,6 +111,7 @@ flutter run
 ---
 
 ## 📄 Documentation Links
+- 🚀 [Deploy Vercel + Neon (PostgreSQL)](docs/DEPLOY_VERCEL_NEON.md)
 - 📐 [Entity Relationship Diagram (ERD)](docs/ERD.md)
 - 🔌 [REST API Specifications](docs/API.md)
 - 🔄 [System & Application Flow](docs/FLOW.md)

@@ -1,5 +1,9 @@
 # MoneyMate - REST API Specification
 
+> ⚠️ Dokumen ini adalah ringkasan lama dan sebagian field/ID sudah tidak akurat.
+> Sumber kebenaran kontrak API ada di `BE/src/routes/*` + response `AppBaseResponse`
+> (`{ success, message, data }`). Untuk deploy lihat `docs/DEPLOY_VERCEL_NEON.md`.
+
 Documentasi lengkap RESTful API MoneyMate. Digunakan oleh **FE (Frontend Web Admin)** dan **MOBILE (Flutter App)**.
 
 **Base URL:** `http://localhost:5000/api`

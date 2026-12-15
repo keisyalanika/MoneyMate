@@ -10,6 +10,7 @@ export function useLogs(query: { search?: string; action?: string }) {
     queryKey: ["logs", "list", query],
     queryFn: () => logService.list(query),
     placeholderData: (previous) => previous,
+    refetchInterval: 20_000,
   });
 }
 
@@ -35,5 +36,6 @@ export function useDashboard() {
   return useQuery({
     queryKey: ["dashboard"],
     queryFn: dashboardService.get,
+    refetchInterval: 15_000,
   });
 }

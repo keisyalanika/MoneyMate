@@ -32,6 +32,12 @@ export class TransactionService {
     private readonly categories = categoryRepository
   ) {}
 
+  /** Kategori default pertama untuk tipe tertentu (fallback bila nama tidak cocok). */
+  async resolveDefaultCategoryId(type: string): Promise<number | undefined> {
+    const list = await this.categories.findAll(type as TransactionType);
+    return list[0]?.id;
+  }
+
   async resolveCategoryId(categoryName?: string, type: string = 'expense'): Promise<number | undefined> {
     const name = categoryName?.trim();
     if (!name) return undefined;
@@ -238,7 +244,9 @@ export class TransactionService {
       wallet ??= wallets[0];
 
       if (wallet) {
-        const newBalance = Math.max(0, wallet.balance + delta);
+        // Saldo boleh negatif agar nilai dompet selalu sama dengan ledger
+        // (total pemasukan - total pengeluaran), tidak terpotong diam-diam.
+        const newBalance = wallet.balance + delta;
         await this.wallets.setBalance(wallet.id, newBalance);
       } else if (createIfMissing && delta > 0) {
         await this.wallets.create({

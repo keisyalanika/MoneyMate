@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { categoryService } from "@/lib/services/categories";
-import type { CategoryType } from "@/types";
+import type { AdminCategory, CategoryType } from "@/types";
 import { useToastStore } from "@/stores/toastStore";
 
 export const categoryKeys = {
@@ -15,6 +15,7 @@ export function useCategories(type: string) {
     queryKey: categoryKeys.list(type),
     queryFn: () => categoryService.list(type),
     placeholderData: (previous) => previous,
+    refetchInterval: 15_000,
   });
 }
 
@@ -27,6 +28,7 @@ export function useCreateCategory() {
       categoryService.create(input),
     onSuccess: (category) => {
       queryClient.invalidateQueries({ queryKey: categoryKeys.all });
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
       toast(`Kategori ${category.name} ditambahkan`, "success");
     },
     onError: (error: Error) => toast(error.message, "error"),
@@ -47,6 +49,7 @@ export function useUpdateCategory() {
     }) => categoryService.update(id, input),
     onSuccess: (category) => {
       queryClient.invalidateQueries({ queryKey: categoryKeys.all });
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
       toast(`Kategori ${category.name} diperbarui`, "success");
     },
     onError: (error: Error) => toast(error.message, "error"),
@@ -59,10 +62,31 @@ export function useDeleteCategory() {
 
   return useMutation({
     mutationFn: categoryService.remove,
+    // Hapus langsung dari tampilan (optimistic) supaya tidak terasa delay,
+    // lalu rollback bila server menolak.
+    onMutate: async (id: number) => {
+      await queryClient.cancelQueries({ queryKey: categoryKeys.all });
+      const previous = queryClient.getQueriesData<AdminCategory[]>({
+        queryKey: categoryKeys.all,
+      });
+      queryClient.setQueriesData<AdminCategory[]>(
+        { queryKey: categoryKeys.all },
+        (old) => old?.filter((category) => category.id !== id)
+      );
+      return { previous };
+    },
+    onError: (error: Error, _id, context) => {
+      context?.previous.forEach(([key, data]) => {
+        queryClient.setQueryData(key, data);
+      });
+      toast(error.message, "error");
+    },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: categoryKeys.all });
       toast("Kategori dihapus", "success");
     },
-    onError: (error: Error) => toast(error.message, "error"),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: categoryKeys.all });
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+    },
   });
 }

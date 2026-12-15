@@ -12,6 +12,11 @@ export class IncomeSourceRepository extends BaseRepository implements IIncomeSou
     return rows.map(toIncomeSource);
   }
 
+  async findById(id: number): Promise<IncomeSource | null> {
+    const row = await this.db.incomeSource.findUnique({ where: { id } });
+    return row ? toIncomeSource(row) : null;
+  }
+
   async create(data: CreateIncomeSourceData): Promise<IncomeSource> {
     const row = await this.db.incomeSource.create({
       data: { userId: data.user_id, sourceName: data.source_name },

@@ -17,3 +17,4 @@ export { SettingsService, settingsService } from './SettingsService';
 export { AuditService, auditService } from './AuditService';
 export { SummaryService, summaryService } from './SummaryService';
 export { DeviceService, deviceService } from './DeviceService';
+export { OtpService, otpService } from './OtpService';

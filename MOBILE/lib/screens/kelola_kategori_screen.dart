@@ -232,7 +232,7 @@ class _KelolaCategoryScreenState extends State<KelolaCategoryScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text('Hapus Kategori?', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
         content: Text(
-          'Kategori "${cat.name}" akan dihapus. Kategori yang masih dipakai transaksi atau anggaran tidak bisa dihapus.',
+          'Kategori "${cat.name}" akan dihapus. Transaksi yang memakainya akan dipindahkan ke kategori "Lainnya", dan anggaran kategori ini ikut dihapus.',
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),

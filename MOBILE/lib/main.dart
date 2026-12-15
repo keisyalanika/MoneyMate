@@ -80,6 +80,7 @@ class MoneyMateApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       navigatorKey: appNavigatorKey,
+      scaffoldMessengerKey: appScaffoldMessengerKey,
       initialRoute: AppRouter.splash,
       onGenerateRoute: AppRouter.generateRoute,
     );

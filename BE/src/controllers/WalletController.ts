@@ -30,7 +30,10 @@ export class WalletController {
   // ---- GET single wallet ----
   getWallet = asyncHandler(async (req: AuthRequest, res: Response) => {
     const wallet = await this.wallets.getWalletById(Number(req.params.id));
-    if (!wallet) {
+    if (
+      !wallet ||
+      (req.user!.role !== 'admin' && wallet.user_id !== req.user!.id)
+    ) {
       throw AppError.notFound('Wallet not found', 'WALLET_NOT_FOUND');
     }
     return AppBaseResponse.success(res, wallet);
@@ -56,7 +59,16 @@ export class WalletController {
 
   // ---- UPDATE wallet ----
   updateWallet = asyncHandler(async (req: AuthRequest, res: Response) => {
-    const updated = await this.wallets.updateWallet(Number(req.params.id), req.body);
+    const walletId = Number(req.params.id);
+    const existing = await this.wallets.getWalletById(walletId);
+    if (
+      !existing ||
+      (req.user!.role !== 'admin' && existing.user_id !== req.user!.id)
+    ) {
+      throw AppError.notFound('Wallet not found', 'WALLET_NOT_FOUND');
+    }
+
+    const updated = await this.wallets.updateWallet(walletId, req.body);
     if (!updated) {
       throw AppError.notFound('Wallet not found', 'WALLET_NOT_FOUND');
     }
@@ -65,7 +77,16 @@ export class WalletController {
 
   // ---- DELETE wallet ----
   deleteWallet = asyncHandler(async (req: AuthRequest, res: Response) => {
-    const deleted = await this.wallets.deleteWallet(Number(req.params.id));
+    const walletId = Number(req.params.id);
+    const existing = await this.wallets.getWalletById(walletId);
+    if (
+      !existing ||
+      (req.user!.role !== 'admin' && existing.user_id !== req.user!.id)
+    ) {
+      throw AppError.notFound('Wallet not found', 'WALLET_NOT_FOUND');
+    }
+
+    const deleted = await this.wallets.deleteWallet(walletId);
     if (!deleted) {
       throw AppError.notFound('Wallet not found', 'WALLET_NOT_FOUND');
     }

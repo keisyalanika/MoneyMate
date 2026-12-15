@@ -14,6 +14,7 @@ import '../services/api_service.dart';
 import '../services/auth_provider.dart';
 import '../services/notification_service.dart';
 import '../services/receipt_scanner_service.dart';
+import '../navigation/navigator_key.dart';
 import '../state/app_notifiers.dart';
 import '../utils/budget_icons.dart';
 
@@ -493,25 +494,6 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
                   final auth = Provider.of<AuthProvider>(context, listen: false);
                   setState(() => _isSaving = true);
-                  final success = await auth.addTransaction(
-                    type: isIncome ? 'income' : 'expense',
-                    amount: amount,
-                    category: _selectedCategory,
-                    date: DateFormat('yyyy-MM-dd').format(_selectedDate),
-                    name: _nameController.text.trim(),
-                    note: _noteController.text.trim(),
-                  );
-
-                  if (!mounted) return;
-                  if (!success) {
-                    setState(() => _isSaving = false);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Gagal menyimpan transaksi. Periksa koneksi ke server.'),
-                      ),
-                    );
-                    return;
-                  }
 
                   final txMap = {
                     'category': _selectedCategory,
@@ -521,6 +503,18 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     'note': _noteController.text.trim(),
                     'date': DateFormat('yyyy-MM-dd').format(_selectedDate),
                   };
+
+                  // Optimistic: ubah state lokal + tutup layar seketika, lalu
+                  // sinkron ke server di background. Bila server gagal,
+                  // AuthProvider mengembalikan state dan kita beri tahu user.
+                  final saveFuture = auth.addTransaction(
+                    type: isIncome ? 'income' : 'expense',
+                    amount: amount,
+                    category: _selectedCategory,
+                    date: DateFormat('yyyy-MM-dd').format(_selectedDate),
+                    name: _nameController.text.trim(),
+                    note: _noteController.text.trim(),
+                  );
                   newTransactionNotifier.value = txMap;
 
                   // Tampilkan push notification lokal (tanpa menahan penutupan layar)
@@ -531,9 +525,18 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     tipe: isIncome ? 'pemasukan' : 'pengeluaran',
                   ));
 
-                  if (!mounted) return;
                   NotificationHelper.showTopNotification(context, 'Transaksi berhasil dicatat!');
                   Navigator.pop(context, txMap);
+
+                  unawaited(saveFuture.then((success) {
+                    if (success) return;
+                    appScaffoldMessengerKey.currentState?.showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                            'Gagal menyimpan transaksi. Periksa koneksi ke server.'),
+                      ),
+                    );
+                  }));
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primaryBrown,
@@ -780,7 +783,12 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       context: context,
       backgroundColor: Colors.transparent,
       builder: (ctx) => Container(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+        padding: EdgeInsets.fromLTRB(
+          20,
+          16,
+          20,
+          32 + MediaQuery.of(ctx).padding.bottom,
+        ),
         decoration: const BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -1246,9 +1254,11 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 color: AppColors.background,
                 borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+              child: SafeArea(
+                top: false,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                   const SizedBox(height: 12),
                   Center(
                     child: Container(
@@ -1377,7 +1387,11 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                 ),
                               )
                             : ListView.separated(
-                                padding: const EdgeInsets.symmetric(horizontal: 20),
+                                padding: const EdgeInsets.only(
+                                  left: 20,
+                                  right: 20,
+                                  bottom: 16,
+                                ),
                                 itemCount: visible.length,
                                 separatorBuilder: (_, __) => const SizedBox(height: 4),
                                 itemBuilder: (context, index) {
@@ -1452,6 +1466,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     ),
                   ),
                 ],
+                ),
               ),
             );
           },

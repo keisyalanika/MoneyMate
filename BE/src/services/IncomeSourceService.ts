@@ -11,6 +11,10 @@ export class IncomeSourceService {
     return this.incomeSources.create(data);
   }
 
+  getIncomeSourceById(id: number) {
+    return this.incomeSources.findById(id);
+  }
+
   deleteIncomeSource(id: number) {
     return this.incomeSources.remove(id);
   }

@@ -1,7 +1,7 @@
 name: moneymate_mobile
 description: "MoneyMate - Mobile Personal Finance App for Users"
 publish_to: "none"
-version: 1.0.0+1
+version: 1.0.4+5
 
 environment:
   sdk: ">=3.0.0 <4.0.0"
@@ -43,19 +43,20 @@ dev_dependencies:
 flutter_launcher_icons:
   android: true
   ios: true
-  image_path: "assets/logo_moneymate.png"
+  image_path: "assets/logo_m_full.png"
   min_sdk_android: 21
-  adaptive_icon_background: "#FAF6F0"
-  adaptive_icon_foreground: "assets/logo_moneymate.png"
+  adaptive_icon_background: "#5A2414"
+  adaptive_icon_foreground: "assets/logo_m_foreground.png"
+  adaptive_icon_foreground_inset: 0
   remove_alpha_ios: true
   web:
     generate: false
 
 flutter_native_splash:
   color: "#FAF6F0"
-  image: assets/logo_moneymate.png
+  image: assets/logo_transparent.png
   android_12:
-    image: assets/logo_moneymate.png
+    image: assets/logo_transparent.png
     color: "#FAF6F0"
     icon_background_color: "#FAF6F0"
   android: true

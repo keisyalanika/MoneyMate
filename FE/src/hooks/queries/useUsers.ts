@@ -15,6 +15,7 @@ export function useUsers(query: UserQuery) {
     queryKey: userKeys.list(query),
     queryFn: () => userService.list(query),
     placeholderData: (previous) => previous,
+    refetchInterval: 15_000,
   });
 }
 

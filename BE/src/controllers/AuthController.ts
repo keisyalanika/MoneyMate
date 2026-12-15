@@ -3,42 +3,14 @@ import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import { OAuth2Client } from 'google-auth-library';
 import { generateToken } from '../utils/jwt';
-import { userService, deviceService, notificationService } from '../services';
+import { userService, deviceService, notificationService, otpService } from '../services';
 import { AuthRequest } from '../middleware/authMiddleware';
 import { asyncHandler } from '../middleware/asyncHandler';
 import { AppError } from '../errors/AppError';
 import { AppBaseResponse } from '../responses/AppBaseResponse';
 import { sendOtpEmail } from '../utils/emailService';
 
-// In-memory OTP storage: email -> { otp: string, expiresAt: number }
-// Untuk production sebaiknya gunakan Redis agar tidak hilang saat restart.
-const otpStore: Record<string, { otp: string; expiresAt: number }> = {};
-
-const getValidOtpRecord = (email: string, otp: string) => {
-  const stored = otpStore[email];
-
-  if (!stored) {
-    throw AppError.badRequest(
-      'Kode OTP tidak ditemukan atau sudah kedaluwarsa. Silakan minta kode baru.',
-      'OTP_NOT_FOUND'
-    );
-  }
-
-  if (Date.now() > stored.expiresAt) {
-    delete otpStore[email];
-    throw AppError.badRequest(
-      'Kode OTP telah kedaluwarsa. Silakan minta kode baru.',
-      'OTP_EXPIRED'
-    );
-  }
-
-  if (stored.otp !== otp.trim()) {
-    throw AppError.badRequest('Kode OTP yang Anda masukkan salah', 'OTP_INVALID');
-  }
-
-  return stored;
-};
-
+// OTP disimpan di database (lihat OtpService) agar tetap valid di serverless.
 const googleClient = new OAuth2Client();
 
 export class AuthController {
@@ -338,17 +310,14 @@ export class AuthController {
     }
 
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
-    otpStore[normalizedEmail] = {
-      otp,
-      expiresAt: Date.now() + 15 * 60 * 1000, // 15 menit
-    };
+    await otpService.save(normalizedEmail, otp);
 
     // Kirim OTP via email (nodemailer).
     try {
       await sendOtpEmail(normalizedEmail, otp);
     } catch (err) {
       console.error(`[EMAIL] Gagal mengirim OTP ke ${normalizedEmail}:`, err);
-      delete otpStore[normalizedEmail];
+      await otpService.clear(normalizedEmail);
       throw AppError.internal(
         'Gagal mengirim email OTP. Periksa konfigurasi SMTP server lalu coba lagi.',
         'EMAIL_SEND_FAILED'
@@ -369,7 +338,7 @@ export class AuthController {
     }
 
     const normalizedEmail = email.trim().toLowerCase();
-    getValidOtpRecord(normalizedEmail, otp);
+    await otpService.verify(normalizedEmail, String(otp));
 
     return AppBaseResponse.raw(res, {
       success: true,
@@ -401,12 +370,12 @@ export class AuthController {
     }
 
     // OTP wajib valid agar reset password tidak bisa dilakukan tanpa kode email.
-    getValidOtpRecord(normalizedEmail, String(otp));
+    await otpService.verify(normalizedEmail, String(otp));
 
     await this.users.changePassword(user.id, newPassword);
     console.log(`[AUTH] Kata sandi berhasil diperbarui untuk ${normalizedEmail}`);
 
-    delete otpStore[normalizedEmail];
+    await otpService.clear(normalizedEmail);
 
     return AppBaseResponse.raw(res, {
       success: true,

@@ -148,7 +148,9 @@ class _AddGoalFundsScreenState extends State<AddGoalFundsScreen> {
 
     if (result['success'] == true) {
       try {
-        await Provider.of<AuthProvider>(context, listen: false).fetchWallets();
+        final auth = Provider.of<AuthProvider>(context, listen: false);
+        await auth.fetchWallets();
+        await auth.fetchTransactions();
       } catch (_) {}
       if (!mounted) return;
 

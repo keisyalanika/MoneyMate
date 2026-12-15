@@ -29,15 +29,23 @@ export class NotificationRepository extends BaseRepository implements INotificat
     return toNotification(row);
   }
 
-  async markAsRead(id: number): Promise<void> {
-    await this.db.notification.update({ where: { id }, data: { isRead: true } });
+  async markAsRead(id: number, userId: number): Promise<void> {
+    await this.db.notification.updateMany({
+      where: { id, userId },
+      data: { isRead: true },
+    });
   }
 
   async markAllAsRead(userId: number): Promise<void> {
     await this.db.notification.updateMany({ where: { userId }, data: { isRead: true } });
   }
 
-  async remove(id: number): Promise<boolean> {
+  async remove(id: number, userId?: number): Promise<boolean> {
+    if (userId !== undefined) {
+      const result = await this.db.notification.deleteMany({ where: { id, userId } });
+      return result.count > 0;
+    }
+
     try {
       await this.db.notification.delete({ where: { id } });
       return true;

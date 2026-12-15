@@ -82,6 +82,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
   }
 
   Future<void> _sendMessage([String? presetText]) async {
+    if (_isTyping) return;
     final text = (presetText ?? _controller.text).trim();
     if (text.isEmpty) return;
 
@@ -271,6 +272,14 @@ class _AiChatScreenState extends State<AiChatScreen> {
       _processingProposalIds.remove(proposalId);
       if (ok) _resolvedProposalIds.add(proposalId);
     });
+
+    if (ok && confirm) {
+      try {
+        await Provider.of<AuthProvider>(context, listen: false)
+            .refreshFinance();
+      } catch (_) {}
+      if (!mounted) return;
+    }
 
     final now = DateFormat('HH:mm').format(DateTime.now());
     setState(() {

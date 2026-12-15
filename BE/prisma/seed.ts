@@ -4,7 +4,9 @@ import prisma from '../src/config/prisma';
 
 /**
  * Seed idempotent: aman dijalankan berulang kali.
- * Data awal mengikuti `src/db/migration.sql` (kategori bawaan + akun demo).
+ * Kategori bawaan selalu disiapkan. Akun admin diambil dari environment:
+ *   SEED_ADMIN_EMAIL, SEED_ADMIN_NAME, SEED_ADMIN_PASSWORD
+ * Jika admin sudah ada, password TIDAK diubah (aman untuk data hasil migrasi).
  */
 const defaultCategories = [
   { name: 'Gaji Bulanan', type: 'income' as const, icon: 'wallet' },
@@ -25,10 +27,40 @@ const defaultCategories = [
   { name: 'Kurangi Saldo', type: 'expense' as const, icon: 'minus-circle' },
 ];
 
-const defaultUsers = [
-  { name: 'Admin MoneyMate', email: 'admin@moneymate.com', password: 'admin123', role: 'admin' as const },
-  { name: 'Keisya Exa Haniyah', email: 'keisyaexahaniyah@gmail.com', password: 'Admin123', role: 'student' as const },
-];
+async function seedAdmin() {
+  const email = (process.env.SEED_ADMIN_EMAIL || 'admin@moneymate.com')
+    .trim()
+    .toLowerCase();
+  const name = process.env.SEED_ADMIN_NAME?.trim() || 'Admin MoneyMate';
+  const password = process.env.SEED_ADMIN_PASSWORD?.trim();
+
+  const existing = await prisma.user.findUnique({ where: { email } });
+  if (existing) {
+    await prisma.user.update({
+      where: { email },
+      data: { role: 'admin', isActive: true },
+    });
+    console.log(`✔ Admin ${email} sudah ada (password tidak diubah)`);
+    return;
+  }
+
+  if (!password) {
+    console.warn(
+      `⚠ Admin ${email} belum ada dan SEED_ADMIN_PASSWORD kosong; pembuatan admin dilewati.`
+    );
+    return;
+  }
+
+  await prisma.user.create({
+    data: {
+      name,
+      email,
+      password: await bcrypt.hash(password, 10),
+      role: 'admin',
+    },
+  });
+  console.log(`✔ Admin ${email} dibuat`);
+}
 
 async function main() {
   for (const category of defaultCategories) {
@@ -47,21 +79,7 @@ async function main() {
   }
   console.log(`✔ ${defaultCategories.length} kategori siap`);
 
-  for (const user of defaultUsers) {
-    const hashedPassword = await bcrypt.hash(user.password, 10);
-
-    await prisma.user.upsert({
-      where: { email: user.email },
-      update: { role: user.role, isActive: true },
-      create: {
-        name: user.name,
-        email: user.email,
-        password: hashedPassword,
-        role: user.role,
-      },
-    });
-  }
-  console.log(`✔ ${defaultUsers.length} akun demo siap`);
+  await seedAdmin();
 }
 
 main()

@@ -6,9 +6,25 @@ import { UPLOADS_ROOT } from './middleware/uploadAvatar';
 
 const app = express();
 
+const allowedOrigins = (process.env.CLIENT_ORIGIN || 'http://localhost:3000')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
 // Middleware
-app.use(cors());
-app.use(express.json());
+app.use(
+  cors({
+    origin(origin, callback) {
+      // Request tanpa Origin (mobile app, curl, server-to-server) tetap diizinkan.
+      if (!origin) return callback(null, true);
+      if (allowedOrigins.includes('*') || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(null, false);
+    },
+  })
+);
+app.use(express.json({ limit: '1mb' }));
 app.use('/uploads', express.static(UPLOADS_ROOT));
 
 // Request logger

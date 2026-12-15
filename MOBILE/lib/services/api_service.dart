@@ -574,6 +574,32 @@ class ApiService {
   static String _goalFundsKey(dynamic goalId) =>
       'moneymate_goal_funds_${accountStorageKey}_${_goalIdString(goalId)}';
 
+  static String get _pinnedGoalKey => 'moneymate_pinned_goal_$accountStorageKey';
+
+  /// Id goal yang disematkan agar tampil di kartu "Pencapaian Goals" dashboard.
+  static Future<String?> getPinnedGoalId() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final value = prefs.getString(_pinnedGoalKey);
+      return (value == null || value.trim().isEmpty) ? null : value.trim();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Simpan / lepas goal yang disematkan. Hanya satu goal yang bisa disematkan.
+  static Future<void> setPinnedGoalId(String? goalId) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final value = (goalId ?? '').trim();
+      if (value.isEmpty) {
+        await prefs.remove(_pinnedGoalKey);
+      } else {
+        await prefs.setString(_pinnedGoalKey, value);
+      }
+    } catch (_) {}
+  }
+
   static Future<List<Map<String, dynamic>>> _getLocalGoals() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -776,34 +802,56 @@ class ApiService {
     return await _getLocalGoals();
   }
 
-  static Future<bool> addGoal(Map<String, dynamic> payload) async {
-    lastGoalError = null;
-    // 1. Simpan langsung ke local storage agar goal tidak pernah hilang
-    final current = await _getLocalGoals();
-    final tempId = 'goal_${DateTime.now().millisecondsSinceEpoch}';
-    final item = Map<String, dynamic>.from(payload);
-    final double initDeposit =
-        double.tryParse('${payload['initial_deposit'] ?? payload['current_amount'] ?? 0}') ?? 0.0;
-    item['id'] = tempId;
-    item['current_amount'] = initDeposit;
-    item['is_completed'] = 0;
-    item['created_at'] = DateTime.now().toIso8601String();
-    current.insert(0, item);
-    await _setLocalGoals(current);
+  /// Simpan goal ke penyimpanan lokal saja (langkah optimistic).
+  /// Mengembalikan item lokal (id sementara) atau null bila gagal.
+  static Future<Map<String, dynamic>?> _saveGoalLocal(
+    Map<String, dynamic> payload,
+  ) async {
+    try {
+      final current = await _getLocalGoals();
+      final tempId = 'goal_${DateTime.now().millisecondsSinceEpoch}';
+      final item = Map<String, dynamic>.from(payload);
+      final double initDeposit = double.tryParse(
+              '${payload['initial_deposit'] ?? payload['current_amount'] ?? 0}') ??
+          0.0;
+      item['id'] = tempId;
+      item['current_amount'] = initDeposit;
+      item['is_completed'] = 0;
+      item['created_at'] = DateTime.now().toIso8601String();
+      current.insert(0, item);
+      await _setLocalGoals(current);
 
-    if (initDeposit > 0) {
-      await _setLocalFunds(tempId, [
-        {
-          'id': 'fund_${DateTime.now().millisecondsSinceEpoch}',
-          'goal_id': tempId,
-          'amount': initDeposit,
-          'note': 'Setoran awal goal',
-          'created_at': DateTime.now().toIso8601String(),
-        },
-      ]);
+      if (initDeposit > 0) {
+        await _setLocalFunds(tempId, [
+          {
+            'id': 'fund_${DateTime.now().millisecondsSinceEpoch}',
+            'goal_id': tempId,
+            'amount': initDeposit,
+            'note': 'Setoran awal goal',
+            'created_at': DateTime.now().toIso8601String(),
+          },
+        ]);
+      }
+      return item;
+    } catch (e) {
+      if (kDebugMode) debugPrint('API saveGoalLocal error: $e');
+      return null;
     }
+  }
 
-    // 2. Coba sinkronisasi ke server jika API aktif
+  /// Sinkronkan goal lokal (id sementara) ke server. Bila server menolak,
+  /// hapus goal sementara. Bila offline, goal tetap tersimpan sebagai pending.
+  static Future<bool> _syncCreatedGoal(
+    Map<String, dynamic> item,
+    Map<String, dynamic> payload,
+  ) async {
+    // Hindari pengiriman ganda dengan _syncPendingGoals/fetchGoals.
+    if (_syncingGoals) return true;
+    _syncingGoals = true;
+
+    final tempId = _goalIdString(item['id']);
+    final double initDeposit =
+        double.tryParse('${item['current_amount'] ?? 0}') ?? 0.0;
     try {
       final response = await http
           .post(
@@ -844,12 +892,41 @@ class ApiService {
       final list = await _getLocalGoals();
       list.removeWhere((g) => _goalIdString(g['id']) == tempId);
       await _setLocalGoals(list);
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.remove(_goalFundsKey(tempId));
+      } catch (_) {}
       return false;
     } catch (e) {
-      if (kDebugMode) debugPrint('API addGoal offline fallback: $e');
+      if (kDebugMode) debugPrint('API syncCreatedGoal offline fallback: $e');
       return true; // Tetap berhasil karena sudah tersimpan di perangkat lokal
+    } finally {
+      _syncingGoals = false;
     }
   }
+
+  static Future<bool> addGoal(Map<String, dynamic> payload) async {
+    lastGoalError = null;
+    final item = await _saveGoalLocal(payload);
+    if (item == null) return false;
+    return _syncCreatedGoal(item, payload);
+  }
+
+  /// Versi optimistic: simpan ke lokal lalu kembalikan item supaya layar bisa
+  /// langsung ditutup. Sinkronisasi server dilakukan terpisah di background.
+  static Future<Map<String, dynamic>> addGoalOptimistic(
+    Map<String, dynamic> payload,
+  ) async {
+    lastGoalError = null;
+    final item = await _saveGoalLocal(payload);
+    return {'success': item != null, 'item': item};
+  }
+
+  static Future<bool> syncCreatedGoal(
+    Map<String, dynamic> item,
+    Map<String, dynamic> payload,
+  ) =>
+      _syncCreatedGoal(item, payload);
 
   static Future<Map<String, dynamic>> addGoalFund({
     required dynamic goalId,
@@ -956,6 +1033,60 @@ class ApiService {
       if (kDebugMode) debugPrint('API fetchGoalFunds offline, using local: $e');
     }
     return local;
+  }
+
+  /// Perbarui data goal (mis. deadline) lalu sinkronkan cache lokal.
+  static Future<Map<String, dynamic>?> updateGoal(
+    dynamic goalId,
+    Map<String, dynamic> payload,
+  ) async {
+    lastGoalError = null;
+    final idStr = _goalIdString(goalId);
+    Map<String, dynamic>? serverResult;
+
+    if (_isServerGoalId(goalId)) {
+      try {
+        final response = await http
+            .put(
+              Uri.parse('$baseUrl/goals/$idStr'),
+              headers: headers,
+              body: json.encode(payload),
+            )
+            .timeout(const Duration(seconds: 4));
+
+        if (response.statusCode == 200) {
+          final body = json.decode(response.body);
+          if (body['data'] is Map) {
+            serverResult = Map<String, dynamic>.from(body['data']);
+          }
+        } else {
+          try {
+            final body = json.decode(response.body);
+            lastGoalError = body['message']?.toString();
+          } catch (_) {}
+          return null;
+        }
+      } catch (e) {
+        if (kDebugMode) debugPrint('API updateGoal offline: $e');
+        return null;
+      }
+    }
+
+    final current = await _getLocalGoals();
+    final idx = current.indexWhere((g) => _goalIdString(g['id']) == idStr);
+    Map<String, dynamic>? localResult;
+    if (idx >= 0) {
+      final merged = Map<String, dynamic>.from(current[idx]);
+      merged.addAll(payload);
+      if (serverResult != null) merged.addAll(serverResult);
+      current[idx] = merged;
+      await _setLocalGoals(current);
+      localResult = merged;
+    } else if (serverResult != null) {
+      await _replaceLocalGoal(serverResult);
+      localResult = serverResult;
+    }
+    return localResult;
   }
 
   static Future<bool> deleteGoal(dynamic goalId) async {
@@ -1220,7 +1351,7 @@ class ApiService {
             headers: {'Content-Type': 'application/json'},
             body: json.encode({'email': email.trim().toLowerCase()}),
           )
-          .timeout(const Duration(seconds: 4));
+          .timeout(const Duration(seconds: 25));
 
       final body = json.decode(response.body);
       final success = response.statusCode == 200 && body['success'] != false;
@@ -1235,7 +1366,7 @@ class ApiService {
       if (kDebugMode) debugPrint('API Error sendForgotPasswordOtp: $e');
       return {
         'success': false,
-        'message': 'Tidak dapat terhubung ke server backend. Pastikan server BE dan MySQL aktif.',
+        'message': 'Tidak dapat terhubung ke server backend. Pastikan server BE aktif.',
       };
     }
   }
@@ -1251,7 +1382,7 @@ class ApiService {
               'otp': otp.trim(),
             }),
           )
-          .timeout(const Duration(seconds: 4));
+          .timeout(const Duration(seconds: 20));
 
       final body = json.decode(response.body);
       return {
@@ -1283,7 +1414,7 @@ class ApiService {
               'otp': otp.trim(),
             }),
           )
-          .timeout(const Duration(seconds: 4));
+          .timeout(const Duration(seconds: 20));
 
       final body = json.decode(response.body);
       return {

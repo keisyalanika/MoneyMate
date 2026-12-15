@@ -62,7 +62,7 @@ export class NotificationController {
 
   // ---- MARK as read ----
   markAsRead = asyncHandler(async (req: AuthRequest, res: Response) => {
-    await this.notifications.markAsRead(Number(req.params.id));
+    await this.notifications.markAsRead(Number(req.params.id), req.user!.id);
     return AppBaseResponse.success(res, null, 'Notification marked as read');
   });
 
@@ -75,7 +75,10 @@ export class NotificationController {
 
   // ---- DELETE notification ----
   deleteNotification = asyncHandler(async (req: AuthRequest, res: Response) => {
-    const deleted = await this.notifications.deleteNotification(Number(req.params.id));
+    const deleted = await this.notifications.deleteNotification(
+      Number(req.params.id),
+      req.user!.id
+    );
     if (!deleted) {
       throw AppError.notFound('Notification not found', 'NOTIFICATION_NOT_FOUND');
     }

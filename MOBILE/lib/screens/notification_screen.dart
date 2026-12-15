@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../services/api_service.dart';
@@ -13,64 +14,72 @@ class NotificationScreen extends StatefulWidget {
 class _NotificationScreenState extends State<NotificationScreen> {
   bool _isLoading = true;
   List<Map<String, dynamic>> _notifications = [];
-
-
+  Timer? _refreshTimer;
 
   @override
   void initState() {
     super.initState();
     _loadNotifications();
+    _refreshTimer = Timer.periodic(
+      const Duration(seconds: 8),
+      (_) => _loadNotifications(silent: true),
+    );
   }
 
-  Future<void> _loadNotifications() async {
-    setState(() => _isLoading = true);
+  @override
+  void dispose() {
+    _refreshTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _loadNotifications({bool silent = false}) async {
+    if (!silent) {
+      setState(() => _isLoading = true);
+    }
     try {
       final remoteList = await ApiService.fetchNotifications();
-      if (remoteList.isNotEmpty) {
-        setState(() {
-          _notifications = remoteList.map((item) {
-            final title = (item['title'] ?? 'Pemberitahuan').toString();
-            final isRead = item['is_read'] == 1 || item['is_read'] == true;
+      if (!mounted) return;
+      setState(() {
+        _notifications = remoteList.map((item) {
+          final title = (item['title'] ?? 'Pemberitahuan').toString();
+          final isRead = item['is_read'] == 1 || item['is_read'] == true;
 
-            IconData icon = Icons.notifications_rounded;
-            Color color = AppColors.primaryBrown;
+          IconData icon = Icons.notifications_rounded;
+          Color color = AppColors.primaryBrown;
 
-            if (title.contains('⚠️') || title.toLowerCase().contains('peringatan') || title.toLowerCase().contains('overbudget')) {
-              icon = Icons.warning_amber_rounded;
-              color = AppColors.accentOrange;
-            } else if (title.contains('🎉') || title.contains('🎯') || title.toLowerCase().contains('goal')) {
-              icon = Icons.flag_rounded;
-              color = Colors.teal;
-            } else if (title.contains('👏') || title.toLowerCase().contains('apresiasi')) {
-              icon = Icons.thumb_up_rounded;
-              color = const Color(0xFF10B981);
-            }
+          if (title.contains('⚠️') || title.toLowerCase().contains('peringatan') || title.toLowerCase().contains('overbudget')) {
+            icon = Icons.warning_amber_rounded;
+            color = AppColors.accentOrange;
+          } else if (title.contains('🎉') || title.contains('🎯') || title.toLowerCase().contains('goal')) {
+            icon = Icons.flag_rounded;
+            color = Colors.teal;
+          } else if (title.contains('👏') || title.toLowerCase().contains('apresiasi')) {
+            icon = Icons.thumb_up_rounded;
+            color = const Color(0xFF10B981);
+          }
 
-            String timeStr = 'Baru saja';
-            if (item['created_at'] != null) {
-              timeStr = _formatNotificationTime(item['created_at']);
-            }
+          String timeStr = 'Baru saja';
+          if (item['created_at'] != null) {
+            timeStr = _formatNotificationTime(item['created_at']);
+          }
 
-            return {
-              'id': item['id'],
-              'title': title,
-              'body': item['message'] ?? '',
-              'time': timeStr,
-              'icon': icon,
-              'color': color,
-              'isRead': isRead,
-            };
-          }).toList();
-        });
-      } else {
-        setState(() => _notifications = []);
-      }
+          return {
+            'id': item['id'],
+            'title': title,
+            'body': item['message'] ?? '',
+            'time': timeStr,
+            'icon': icon,
+            'color': color,
+            'isRead': isRead,
+          };
+        }).toList();
+      });
     } catch (_) {
-      if (mounted) {
+      if (mounted && !silent) {
         setState(() => _notifications = []);
       }
     } finally {
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted && !silent) setState(() => _isLoading = false);
     }
   }
 

@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../utils/theme.dart';
 import '../utils/notification_helper.dart';
 import '../services/auth_provider.dart';
+import '../services/notification_service.dart';
 import 'adjust_balance_bottom_sheet.dart'; // Import bottom sheet penyesuaian saldo
 import 'budget_screen.dart';
 import 'goals_screen.dart';
@@ -50,7 +51,7 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
   void _startNotificationTimer() {
     _notificationTimer?.cancel();
     _notificationTimer = Timer.periodic(
-      const Duration(seconds: 60),
+      const Duration(seconds: 10),
       (_) {
         _checkAdminNotifications();
         _checkGoalReminder();
@@ -123,6 +124,9 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
 
   Future<void> _checkAdminNotifications() async {
     if (!mounted) return;
+    // Polling global NotificationService sudah menampilkan notifikasi sistem;
+    // jangan tampilkan banner kedua agar tidak dobel.
+    if (NotificationService.instance.isPolling) return;
     try {
       final list = await ApiService.fetchNotifications();
       if (!mounted || list.isEmpty) return;
@@ -440,15 +444,18 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
-                      child: Text(
-                        _hideBalance ? 'Rp ••••••' : 'Rp $saldoFormatted',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          _hideBalance ? 'Rp ••••••' : 'Rp $saldoFormatted',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
+                          ),
+                          maxLines: 1,
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -501,23 +508,29 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Sisa Budget Bulan Ini',
-                              style: TextStyle(color: Colors.white70, fontSize: 11),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              'Rp ${_formatCurrency(auth.sisaBudget)}',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 13,
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Sisa Budget Bulan Ini',
+                                style: TextStyle(color: Colors.white70, fontSize: 11),
                               ),
-                            ),
-                          ],
+                              const SizedBox(height: 2),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  'Rp ${_formatCurrency(auth.sisaBudget)}',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ],
                     ),
@@ -596,6 +609,14 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
                     context,
                     MaterialPageRoute(builder: (context) => const AiChatScreen()),
                   );
+                  if (mounted) {
+                    await auth.refreshFinance();
+                    if (mounted) {
+                      setState(() {
+                        _goalsFuture = ApiService.fetchGoals();
+                      });
+                    }
+                  }
                 }
               },
               child: Column(
@@ -786,6 +807,21 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
     );
   }
 
+  /// Ambil goal lalu taruh goal yang disematkan di urutan pertama supaya
+  /// kartu "Pencapaian Goals" menampilkan pilihan pengguna.
+  Future<List<Map<String, dynamic>>> _loadDashboardGoals() async {
+    final goals = await ApiService.fetchGoals();
+    final pinnedId = await ApiService.getPinnedGoalId();
+    if (pinnedId != null && pinnedId.isNotEmpty) {
+      final index = goals.indexWhere((goal) => goal['id']?.toString() == pinnedId);
+      if (index > 0) {
+        final pinned = goals.removeAt(index);
+        goals.insert(0, pinned);
+      }
+    }
+    return goals;
+  }
+
   Widget _buildGoalsCard(BuildContext context) {
     return GestureDetector(
       onTap: () async {
@@ -795,7 +831,7 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
         );
         if (mounted) {
           setState(() {
-            _goalsFuture = ApiService.fetchGoals();
+            _goalsFuture = _loadDashboardGoals();
           });
         }
       },
