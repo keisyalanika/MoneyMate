@@ -17,8 +17,21 @@ interface FundInput {
 export class GoalService {
   constructor(private readonly goals = goalRepository) {}
 
-  getGoals(userId: number) {
-    return this.goals.findByUser(userId);
+  async getGoals(userId: number) {
+    const list = await this.goals.findByUser(userId);
+    return Promise.all(
+      list.map(async (goal) => {
+        if (
+          !goal.is_completed &&
+          goal.target_amount > 0 &&
+          goal.current_amount >= goal.target_amount
+        ) {
+          await this.goals.setCompleted(goal.id, userId, true);
+          return { ...goal, is_completed: 1 as const };
+        }
+        return goal;
+      })
+    );
   }
 
   getGoalById(id: number, userId?: number) {
@@ -101,6 +114,29 @@ export class GoalService {
         } else {
           await goals.createWallet(userId, 'Dompet Utama', refund, 'IDR');
         }
+
+        // Catat pengembalian ke riwayat transaksi agar saldo dan ledger tetap
+        // sinkron saat goal dihapus.
+        try {
+          const category = await this.resolveFallbackCategory(tx, 'income');
+
+          if (category) {
+            await new TransactionRepository(tx).create({
+              user_id: userId,
+              type: 'income',
+              amount: refund,
+              category_id: category.id,
+              name: `Pengembalian Goals ${goal.title}`,
+              date: new Date().toISOString().slice(0, 10),
+              note: `Dana goal "${goal.title}" dikembalikan ke saldo`,
+            });
+          }
+        } catch (error) {
+          console.warn(
+            '[Goal] Gagal mencatat transaksi pengembalian goal:',
+            (error as Error).message
+          );
+        }
       }
 
       return removed;
@@ -121,6 +157,24 @@ export class GoalService {
 
   countActiveGoals(userId: number) {
     return this.goals.countActive(userId);
+  }
+
+  /**
+   * Kategori cadangan untuk transaksi otomatis goal. Pakai kategori "Lainnya"
+   * bila ada; kalau belum ada, buat agar transaksi tidak menempel ke kategori
+   * acak seperti "Gaji" atau "Beasiswa".
+   */
+  private async resolveFallbackCategory(tx: DbClient, type: 'income' | 'expense') {
+    const categories = new CategoryRepository(tx);
+    const list = await categories.findAll(type);
+    const existing = list.find((item) => item.name.toLowerCase().includes('lain'));
+    if (existing) return existing;
+
+    return categories.create({
+      name: type === 'income' ? 'Lainnya (Pemasukan)' : 'Lainnya (Pengeluaran)',
+      type,
+      icon: 'tag',
+    });
   }
 
   private async applyFund(
@@ -182,9 +236,7 @@ export class GoalService {
     // Catat setoran sebagai transaksi agar riwayat dan saldo tetap sinkron.
     if (tx) {
       try {
-        const categories = await new CategoryRepository(tx).findAll('expense');
-        const category =
-          categories.find((item) => item.name.toLowerCase().includes('lain')) ?? categories[0];
+        const category = await this.resolveFallbackCategory(tx, 'expense');
 
         if (category) {
           await new TransactionRepository(tx).create({
@@ -192,6 +244,7 @@ export class GoalService {
             type: 'expense',
             amount,
             category_id: category.id,
+            name: `Goals ${goal.title}`,
             date: new Date().toISOString().slice(0, 10),
             note: `Setoran goal: ${goal.title}`,
           });

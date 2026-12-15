@@ -77,16 +77,17 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
     return _shortage / months;
   }
 
+  bool get _isOverdue => !_isCompleted && _deadline != null && _daysLeft < 0;
+
   String get _statusText {
     if (_isCompleted) return 'Tercapai';
-    final deadline = _deadline;
-    if (deadline != null && _daysLeft < 0) return 'Terlambat';
+    if (_isOverdue) return 'Terlewat';
     return 'On Track';
   }
 
   Color get _statusColor {
     if (_isCompleted) return const Color(0xFF27AE60);
-    if (_deadline != null && _daysLeft < 0) return const Color(0xFFDC2626);
+    if (_isOverdue) return const Color(0xFFDC2626);
     return const Color(0xFFF59E0B);
   }
 
@@ -159,6 +160,61 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
     if (matched.isNotEmpty && mounted) {
       setState(() => _goal = Map<String, dynamic>.from(matched.first));
     }
+  }
+
+  Future<void> _editDeadline() async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final current = _deadline;
+    final initialDate = (current != null && current.isAfter(today))
+        ? current
+        : today.add(const Duration(days: 1));
+
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initialDate,
+      firstDate: today,
+      lastDate: DateTime(2101),
+      helpText: 'ATUR TENGGAT GOAL',
+      cancelText: 'BATAL',
+      confirmText: 'SIMPAN',
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: const ColorScheme.light(
+              primary: AppColors.primaryBrown,
+              onPrimary: Colors.white,
+              onSurface: AppColors.textDark,
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+    if (picked == null) return;
+
+    final formatted =
+        '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
+    final updated = await ApiService.updateGoal(_goal['id'], {'deadline': formatted});
+    if (!mounted) return;
+    if (updated == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(ApiService.lastGoalError ?? 'Gagal memperbarui tenggat goal.'),
+          backgroundColor: const Color(0xFFDC2626),
+        ),
+      );
+      return;
+    }
+    setState(() {
+      _goal = Map<String, dynamic>.from(_goal)..addAll(updated);
+      _goal['deadline'] = formatted;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Tenggat goal berhasil diperbarui.'),
+      ),
+    );
   }
 
   Future<void> _openAddFunds() async {
@@ -331,6 +387,34 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                 _buildSmallStatusCard(),
               ],
             ),
+            if (!_isCompleted) ...[
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                height: 44,
+                child: OutlinedButton.icon(
+                  onPressed: _editDeadline,
+                  icon: const Icon(Icons.edit_calendar_outlined, size: 18),
+                  label: Text(
+                    _isOverdue ? 'Atur Ulang Tenggat' : 'Atur Tenggat Waktu',
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: _isOverdue
+                        ? const Color(0xFFDC2626)
+                        : const Color(0xFF8A3A23),
+                    side: BorderSide(
+                      color: _isOverdue
+                          ? const Color(0xFFFCA5A5)
+                          : const Color(0xFFE3D6C8),
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(22),
+                    ),
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 20),
             _buildAiCard(),
             const SizedBox(height: 24),
@@ -380,7 +464,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
   String get _deadlineMessage {
     if (_isCompleted) return 'Target selesai';
     if (_deadline == null) return 'Tanpa batas waktu';
-    if (_daysLeft < 0) return 'Melewati batas';
+    if (_daysLeft < 0) return 'Terlewat ${-_daysLeft} hari';
     if (_daysLeft < 30) return 'Sisa $_daysLeft hari';
     return 'Sisa $_monthsLeft bulan';
   }

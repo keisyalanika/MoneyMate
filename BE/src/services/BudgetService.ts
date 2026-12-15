@@ -35,6 +35,10 @@ export class BudgetService {
     return this.budgets.findAll();
   }
 
+  getBudgetById(id: number) {
+    return this.budgets.findById(id);
+  }
+
   async createBudget(data: CreateBudgetInput) {
     const now = new Date();
     const periodType = ['monthly', 'weekly', 'custom'].includes(data.period_type ?? '')

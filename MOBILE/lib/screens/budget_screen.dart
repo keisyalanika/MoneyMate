@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import '../navigation/navigator_key.dart';
 import '../models/budget_model.dart';
 import '../models/category_model.dart';
 import '../services/api_service.dart';
@@ -216,7 +218,9 @@ class _BudgetScreenState extends State<BudgetScreen> {
         builder: (ctx, setSheetState) {
           return Padding(
             padding: EdgeInsets.only(
-              bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
+              bottom: MediaQuery.of(ctx).viewInsets.bottom +
+                  MediaQuery.of(ctx).padding.bottom +
+                  20,
               left: 20,
               right: 20,
               top: 12,
@@ -549,28 +553,11 @@ class _BudgetScreenState extends State<BudgetScreen> {
                         final bool isNewBudget =
                             budgetId == null || budgetId.isEmpty || budgetId == 'null';
 
-                        final bool ok;
-                        if (isNewBudget) {
-                          ok = await ApiService.addBudget({
-                            'category_id': int.tryParse(category['categoryId']?.toString() ?? '') ?? 0,
-                            'amount': newLimit,
-                            'month': _currentDate.month,
-                            'year': _currentDate.year,
-                          });
-                        } else {
-                          ok = await ApiService.updateBudget(
-                            budgetId,
-                            amount: newLimit,
-                          );
-                        }
-                        if (!ctx.mounted) return;
-                        if (!ok) {
-                          ScaffoldMessenger.of(ctx).showSnackBar(
-                            const SnackBar(content: Text('Gagal menyimpan anggaran. Periksa koneksi ke server.')),
-                          );
-                          return;
-                        }
+                        // Simpan kondisi sebelumnya untuk rollback bila gagal.
+                        final prevCategory = Map<String, dynamic>.from(category);
 
+                        // Optimistic: perbarui tampilan & tutup sheet seketika,
+                        // lalu simpan ke server di background.
                         setState(() {
                           category['limit'] = newLimit;
                           final double pct = (_toInt(category['spent']) / newLimit) * 100;
@@ -593,13 +580,44 @@ class _BudgetScreenState extends State<BudgetScreen> {
                         });
 
                         Navigator.pop(ctx);
-                        _loadData();
                         _showSuccessModal(
                           category['title']?.toString() ?? 'Kategori',
                           newLimit,
                           alertPercent: alertPercent,
                           isEdit: !isNewBudget,
                         );
+
+                        unawaited(() async {
+                          final bool ok;
+                          if (isNewBudget) {
+                            ok = await ApiService.addBudget({
+                              'category_id': int.tryParse(category['categoryId']?.toString() ?? '') ?? 0,
+                              'amount': newLimit,
+                              'month': _currentDate.month,
+                              'year': _currentDate.year,
+                            });
+                          } else {
+                            ok = await ApiService.updateBudget(
+                              budgetId,
+                              amount: newLimit,
+                            );
+                          }
+                          if (ok) {
+                            await _loadData();
+                            return;
+                          }
+                          if (!mounted) return;
+                          setState(() {
+                            category
+                              ..clear()
+                              ..addAll(prevCategory);
+                          });
+                          appScaffoldMessengerKey.currentState?.showSnackBar(
+                            const SnackBar(
+                              content: Text('Gagal menyimpan anggaran. Periksa koneksi ke server.'),
+                            ),
+                          );
+                        }());
                       },
                       icon: const Icon(Icons.check_rounded, color: Colors.white, size: 18),
                       label: const Text(
@@ -687,7 +705,9 @@ class _BudgetScreenState extends State<BudgetScreen> {
         builder: (ctx, setSheetState) {
           return Padding(
             padding: EdgeInsets.only(
-              bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
+              bottom: MediaQuery.of(ctx).viewInsets.bottom +
+                  MediaQuery.of(ctx).padding.bottom +
+                  20,
               left: 20,
               right: 20,
               top: 12,
@@ -1065,31 +1085,35 @@ class _BudgetScreenState extends State<BudgetScreen> {
                             '${date.month.toString().padLeft(2, '0')}-'
                             '${date.day.toString().padLeft(2, '0')}';
 
-                        final ok = await ApiService.addBudget({
-                          'category_id': int.tryParse(selectedCategoryId!) ?? 0,
-                          'amount': finalLimit,
-                          'period_type': selectedPeriod,
-                          'start_date': dateOnly(periodStartValue),
-                          'end_date': dateOnly(periodEndValue),
-                          'month': periodStartValue.month,
-                          'year': periodStartValue.year,
-                        });
-                        if (!ctx.mounted) return;
-                        if (!ok) {
-                          ScaffoldMessenger.of(ctx).showSnackBar(
-                            const SnackBar(content: Text('Gagal menyimpan anggaran. Periksa koneksi ke server.')),
-                          );
-                          return;
-                        }
-
+                        // Optimistic: tutup sheet & tampilkan sukses seketika,
+                        // lalu simpan ke server di background.
                         Navigator.pop(ctx);
-                        await _loadData();
-                        if (!mounted) return;
                         _showSuccessModal(
                           selectedCategory?.name ?? 'Kategori',
                           finalLimit,
                           alertPercent: alertPercent,
                         );
+
+                        unawaited(() async {
+                          final ok = await ApiService.addBudget({
+                            'category_id': int.tryParse(selectedCategoryId!) ?? 0,
+                            'amount': finalLimit,
+                            'period_type': selectedPeriod,
+                            'start_date': dateOnly(periodStartValue),
+                            'end_date': dateOnly(periodEndValue),
+                            'month': periodStartValue.month,
+                            'year': periodStartValue.year,
+                          });
+                          if (!mounted) return;
+                          if (!ok) {
+                            appScaffoldMessengerKey.currentState?.showSnackBar(
+                              const SnackBar(
+                                content: Text('Gagal menyimpan anggaran. Periksa koneksi ke server.'),
+                              ),
+                            );
+                          }
+                          await _loadData();
+                        }());
                       },
                       child: const Text(
                         'Buat Anggaran',
@@ -1247,7 +1271,12 @@ class _BudgetScreenState extends State<BudgetScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (ctx) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+        padding: EdgeInsets.fromLTRB(
+          24,
+          16,
+          24,
+          16 + MediaQuery.of(ctx).padding.bottom,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -1463,7 +1492,12 @@ class _BudgetScreenState extends State<BudgetScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (ctx) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+        padding: EdgeInsets.fromLTRB(
+          24,
+          16,
+          24,
+          16 + MediaQuery.of(ctx).padding.bottom,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

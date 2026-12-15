@@ -733,8 +733,9 @@ class AuthProvider with ChangeNotifier {
           'category': tx.categoryName,
           'name': tx.name ?? '',
           'date': tx.date,
+          'created_at': tx.createdAt ?? '',
           'note': tx.notes ?? '',
-          'time': 'Hari ini',
+          'time': '',
         }).toList();
       }
     } catch (e) {
@@ -796,6 +797,7 @@ class AuthProvider with ChangeNotifier {
       'category': category,
       'name': name ?? '',
       'date': date,
+      'created_at': DateTime.now().toIso8601String(),
       'note': note ?? '',
       'time': DateFormat('HH:mm').format(DateTime.now()),
     };

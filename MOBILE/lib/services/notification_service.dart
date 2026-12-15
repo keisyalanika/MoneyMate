@@ -46,6 +46,9 @@ class NotificationService with WidgetsBindingObserver {
   /// Token FCM perangkat saat ini (null jika FCM belum siap).
   String? get fcmToken => _fcmToken;
 
+  /// Apakah polling notifikasi server sedang berjalan.
+  bool get isPolling => _polling;
+
   Future<void> init() async {
     if (_initialized) return;
 
@@ -124,7 +127,7 @@ class NotificationService with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     unawaited(_pollOnce());
     _pollTimer = Timer.periodic(
-      const Duration(seconds: 45),
+      const Duration(seconds: 8),
       (_) => _pollOnce(),
     );
   }

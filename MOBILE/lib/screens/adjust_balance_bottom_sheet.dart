@@ -234,9 +234,11 @@ class _AdjustBalanceBottomSheetState extends State<AdjustBalanceBottomSheet> {
           color: AppColors.background,
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+        child: SafeArea(
+          top: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
             const SizedBox(height: 12),
             Center(
               child: Container(
@@ -339,7 +341,12 @@ class _AdjustBalanceBottomSheetState extends State<AdjustBalanceBottomSheet> {
                       ),
                     )
                   : ListView.separated(
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                      padding: const EdgeInsets.only(
+                        left: 20,
+                        right: 20,
+                        top: 8,
+                        bottom: 16,
+                      ),
                       itemCount: filtered.length,
                       separatorBuilder: (_, __) => const SizedBox(height: 4),
                       itemBuilder: (context, index) {
@@ -400,6 +407,7 @@ class _AdjustBalanceBottomSheetState extends State<AdjustBalanceBottomSheet> {
                     ),
             ),
           ],
+          ),
         ),
       ),
     );
@@ -430,7 +438,9 @@ class _AdjustBalanceBottomSheetState extends State<AdjustBalanceBottomSheet> {
         left: 20,
         right: 20,
         top: 12,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+        bottom: MediaQuery.of(context).viewInsets.bottom +
+            MediaQuery.of(context).padding.bottom +
+            20,
       ),
       child: SingleChildScrollView(
         child: Column(

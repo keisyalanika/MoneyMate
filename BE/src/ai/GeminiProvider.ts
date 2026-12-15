@@ -15,7 +15,9 @@ interface HistoryItem {
   content: string;
 }
 
-const MAX_ATTEMPTS = 3;
+const MAX_ATTEMPTS = 2;
+// Batasi total waktu agar fallback ke mock tidak membuat pengguna menunggu lama.
+const TOTAL_BUDGET_MS = 20000;
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -58,7 +60,7 @@ INFORMASI KONTEKS:
   let text = "";
   let usedModel = geminiModel;
 
-  const withTimeout = <T>(promise: Promise<T>, ms = 20000): Promise<T> =>
+  const withTimeout = <T>(promise: Promise<T>, ms = 12000): Promise<T> =>
     Promise.race([
       promise,
       new Promise<T>((_, reject) =>
@@ -72,10 +74,13 @@ INFORMASI KONTEKS:
 
   const generate = async (): Promise<any> => {
     let lastError: unknown;
+    const startedAt = Date.now();
 
     for (const model of modelCandidates) {
       for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
+        if (Date.now() - startedAt > TOTAL_BUDGET_MS) break;
         try {
+          const remaining = Math.max(3000, TOTAL_BUDGET_MS - (Date.now() - startedAt));
           const response = await withTimeout(
             ai.models.generateContent({
               model,
@@ -87,14 +92,15 @@ INFORMASI KONTEKS:
                 maxOutputTokens: 700,
                 responseMimeType: "application/json",
               },
-            })
+            }),
+            Math.min(12000, remaining)
           );
           usedModel = model;
           return response;
         } catch (error) {
           lastError = error;
           if (!isRetryable(error)) break;
-          if (attempt < MAX_ATTEMPTS) {
+          if (attempt < MAX_ATTEMPTS && Date.now() - startedAt < TOTAL_BUDGET_MS) {
             await delay(400 * attempt);
           }
         }

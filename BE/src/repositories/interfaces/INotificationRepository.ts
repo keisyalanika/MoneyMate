@@ -36,9 +36,9 @@ export interface CampaignUndoSnapshot {
 export interface INotificationRepository {
   findByUser(userId: number): Promise<Notification[]>;
   create(data: CreateNotificationData): Promise<Notification>;
-  markAsRead(id: number): Promise<void>;
+  markAsRead(id: number, userId: number): Promise<void>;
   markAllAsRead(userId: number): Promise<void>;
-  remove(id: number): Promise<boolean>;
+  remove(id: number, userId?: number): Promise<boolean>;
   countUnread(userId: number): Promise<number>;
   findAudienceUsers(audience: string): Promise<number[]>;
   createCampaign(data: CreateCampaignData): Promise<NotificationCampaign>;

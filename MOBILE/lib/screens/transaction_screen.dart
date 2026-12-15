@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../utils/theme.dart';
 import '../services/auth_provider.dart';
+import '../services/api_service.dart';
 import '../state/app_notifiers.dart';
 import 'add_transaction_screen.dart';
 
@@ -444,7 +445,10 @@ class _TransactionScreenState extends State<TransactionScreen> {
                               child: Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  _buildTransactionItem(
+                                  InkWell(
+                                    onTap: () =>
+                                        _showTransactionDetail(context, tx),
+                                    child: _buildTransactionItem(
                                     icon: _getCategoryIcon(cat),
                                     iconBg: isExp
                                         ? const Color(0xFFF5F0EB)
@@ -459,7 +463,8 @@ class _TransactionScreenState extends State<TransactionScreen> {
                                     amount:
                                         '${isExp ? '-' : '+'}Rp ${_formatAmount(tx['amount'])}',
                                     isExpense: isExp,
-                                    time: _formatTimeLabel(day),
+                                    time: _formatTransactionClock(tx) ??
+                                        _formatTimeLabel(day),
                                     badgeText:
                                         isExp ? 'Pengeluaran' : 'Pemasukan',
                                     badgeColor: isExp
@@ -468,6 +473,7 @@ class _TransactionScreenState extends State<TransactionScreen> {
                                     badgeTextColor: isExp
                                         ? const Color(0xFFDC2626)
                                         : const Color(0xFF16A34A),
+                                  ),
                                   ),
                                   if (i < items.length - 1)
                                     const Divider(
@@ -590,6 +596,35 @@ class _TransactionScreenState extends State<TransactionScreen> {
     return '${day.day} ${months[day.month - 1]} ${day.year}';
   }
 
+  /// Ambil jam transaksi (HH:mm) dari timestamp `created_at`, atau dari field
+  /// `time` bila sudah berbentuk jam. Mengembalikan null bila tidak tersedia
+  /// agar UI tidak menampilkan label waktu yang keliru.
+  String? _formatTransactionClock(Map<String, dynamic> tx) {
+    final rawCreated = (tx['created_at'] ?? tx['createdAt'])?.toString().trim() ?? '';
+    if (rawCreated.isNotEmpty) {
+      final parsed = DateTime.tryParse(rawCreated);
+      if (parsed != null &&
+          (rawCreated.contains('T') || rawCreated.contains(':'))) {
+        final local = parsed.toLocal();
+        return '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
+      }
+    }
+    final rawTime = tx['time']?.toString().trim() ?? '';
+    if (rawTime.isEmpty) return null;
+    final clock = RegExp(r'^(\d{1,2})[:.](\d{2})').firstMatch(rawTime);
+    if (clock != null) {
+      final hour = clock.group(1)!.padLeft(2, '0');
+      final minute = clock.group(2)!;
+      return '$hour:$minute';
+    }
+    final parsedTime = DateTime.tryParse(rawTime);
+    if (parsedTime != null && rawTime.contains(':') && rawTime.contains('T')) {
+      final local = parsedTime.toLocal();
+      return '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
+    }
+    return null;
+  }
+
   /// Format angka menjadi format ribuan Indonesia, contoh: "50000" → "50.000"
   String _formatAmount(dynamic raw) {
     if (raw == null) return '0';
@@ -668,6 +703,243 @@ class _TransactionScreenState extends State<TransactionScreen> {
     return result ?? false;
   }
 
+  String _formatDetailDate(String raw) {
+    if (raw.trim().isEmpty) return '-';
+    final dt = DateTime.tryParse(raw);
+    if (dt == null) return raw;
+    const months = [
+      'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+      'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+    ];
+    const days = [
+      'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'
+    ];
+    return '${days[dt.weekday - 1]}, ${dt.day} ${months[dt.month - 1]} ${dt.year}';
+  }
+
+  Widget _detailRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 96,
+            child: Text(
+              label,
+              style: const TextStyle(
+                fontSize: 12,
+                color: AppColors.textMuted,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              value.isEmpty ? '-' : value,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textDark,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Pop up detail transaksi agar teks panjang (nama, kategori, catatan)
+  /// bisa terbaca utuh tanpa terpotong seperti di daftar.
+  void _showTransactionDetail(BuildContext context, Map<String, dynamic> tx) {
+    final bool isExp = tx['isExpense'] == true ||
+        tx['type']?.toString().toLowerCase() == 'expense';
+    final String category =
+        tx['category']?.toString() ?? tx['title']?.toString() ?? 'Lainnya';
+    final String name = tx['name']?.toString().trim() ?? '';
+    final String note = tx['note']?.toString().trim() ?? '';
+    final String title = name.isNotEmpty ? name : category;
+    final String receipt = tx['receipt_image_url']?.toString() ?? '';
+    final String date = _formatDetailDate(tx['date']?.toString() ?? '');
+    final String time = _formatTransactionClock(tx) ?? '';
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(ctx).size.height * 0.85,
+        ),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+        padding: EdgeInsets.fromLTRB(
+          20,
+          12,
+          20,
+          20 + MediaQuery.of(ctx).padding.bottom,
+        ),
+        child: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFD6CFC8),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: isExp
+                            ? const Color(0xFFF5F0EB)
+                            : const Color(0xFFE8F5E9),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        _getCategoryIcon(category),
+                        color: isExp
+                            ? AppColors.primaryBrown
+                            : const Color(0xFF16A34A),
+                        size: 22,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            title,
+                            style: const TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.textDark,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            category,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Tutup',
+                      icon: const Icon(Icons.close, size: 20, color: AppColors.textMuted),
+                      onPressed: () => Navigator.pop(ctx),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFAF7F2),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Column(
+                    children: [
+                      Text(
+                        '${isExp ? '-' : '+'}Rp ${_formatAmount(tx['amount'])}',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                          color: isExp
+                              ? const Color(0xFFDC2626)
+                              : const Color(0xFF16A34A),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: isExp
+                              ? const Color(0xFFFEE2E2)
+                              : const Color(0xFFDCFCE7),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          isExp ? 'Pengeluaran' : 'Pemasukan',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            color: isExp
+                                ? const Color(0xFFDC2626)
+                                : const Color(0xFF16A34A),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                const Divider(color: Color(0xFFF0E5D8), height: 1),
+                _detailRow('Nama', name),
+                _detailRow('Kategori', category),
+                _detailRow('Tanggal', date),
+                if (time.isNotEmpty) _detailRow('Waktu', time),
+                if (note.isNotEmpty) _detailRow('Catatan', note),
+                if (receipt.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Lampiran Struk',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: Image.network(
+                      ApiService.resolveMediaUrl(receipt),
+                      width: double.infinity,
+                      height: 180,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFAF7F2),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: const Text(
+                          'Struk tidak dapat ditampilkan.',
+                          style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildTransactionItem({
     required IconData icon,
     required Color iconBg,
@@ -709,6 +981,7 @@ class _TransactionScreenState extends State<TransactionScreen> {
                           fontWeight: FontWeight.bold,
                           fontSize: 13,
                           color: AppColors.textDark,
+                          height: 1.25,
                         ),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
@@ -725,36 +998,43 @@ class _TransactionScreenState extends State<TransactionScreen> {
                         child: const Icon(Icons.receipt_long, size: 10, color: AppColors.accentOrange),
                       ),
                     ],
-                    if (badgeText != null) ...[
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: badgeColor,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          badgeText,
-                          style: TextStyle(
-                            fontSize: 9,
-                            fontWeight: FontWeight.bold,
-                            color: badgeTextColor,
-                          ),
-                        ),
-                      ),
-                    ]
                   ],
                 ),
-                if (subtitle1.isNotEmpty) ...[
+                if (subtitle1.isNotEmpty || badgeText != null) ...[
                   const SizedBox(height: 4),
-                  Text(
-                    subtitle1,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: AppColors.textMuted,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  Row(
+                    children: [
+                      if (subtitle1.isNotEmpty)
+                        Flexible(
+                          child: Text(
+                            subtitle1,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: AppColors.textMuted,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      if (badgeText != null) ...[
+                        if (subtitle1.isNotEmpty) const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: badgeColor,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            badgeText,
+                            style: TextStyle(
+                              fontSize: 9,
+                              fontWeight: FontWeight.bold,
+                              color: badgeTextColor,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ],
               ],

@@ -1,12 +1,34 @@
 import fs from 'fs';
 import path from 'path';
 import { Request, Response } from 'express';
+import { del, put } from '@vercel/blob';
 import { auditService, userService, walletService } from '../services';
 import { AuthRequest } from '../middleware/authMiddleware';
 import { asyncHandler } from '../middleware/asyncHandler';
 import { AppError } from '../errors/AppError';
 import { AppBaseResponse } from '../responses/AppBaseResponse';
 import { UPLOADS_ROOT } from '../middleware/uploadAvatar';
+
+const isBlobUrl = (url: string) => /^https?:\/\//i.test(url);
+
+/** Hapus avatar lama, baik dari Vercel Blob maupun penyimpanan lokal. */
+async function removeStoredAvatar(url?: string | null): Promise<void> {
+  if (!url) return;
+
+  if (isBlobUrl(url)) {
+    if (!process.env.BLOB_READ_WRITE_TOKEN) return;
+    await del(url).catch(() => undefined);
+    return;
+  }
+
+  if (url.startsWith('/uploads/')) {
+    const filePath = path.join(
+      UPLOADS_ROOT,
+      url.replace(/^\/+/, '').replace(/^uploads\//, '')
+    );
+    await fs.promises.unlink(filePath).catch(() => undefined);
+  }
+}
 
 export class UserController {
   constructor(
@@ -120,6 +142,22 @@ export class UserController {
     return AppBaseResponse.success(res, updated, 'Profil berhasil diperbarui');
   });
 
+  /** Simpan avatar ke Vercel Blob bila token tersedia, selain itu ke disk lokal. */
+  private async storeAvatar(file: Express.Multer.File): Promise<string> {
+    if (process.env.BLOB_READ_WRITE_TOKEN) {
+      const buffer = await fs.promises.readFile(file.path);
+      const blob = await put(`avatars/${file.filename}`, buffer, {
+        access: 'public',
+        contentType: file.mimetype,
+        addRandomSuffix: false,
+      });
+      await fs.promises.unlink(file.path).catch(() => undefined);
+      return blob.url;
+    }
+
+    return `/uploads/avatars/${file.filename}`;
+  }
+
   uploadAvatar = asyncHandler(async (req: AuthRequest, res: Response) => {
     if (!req.file) {
       throw AppError.badRequest('File foto wajib diunggah.', 'FILE_REQUIRED');
@@ -127,17 +165,14 @@ export class UserController {
 
     const userId = req.user!.id;
     const current = await this.users.getUserById(userId);
-    const avatarUrl = `/uploads/avatars/${req.file.filename}`;
+    const avatarUrl = await this.storeAvatar(req.file);
 
     const updated = await this.users.updateUser(userId, { avatar_url: avatarUrl });
     if (!updated) {
       throw AppError.notFound('User not found', 'USER_NOT_FOUND');
     }
 
-    if (current?.avatar_url?.startsWith('/uploads/')) {
-      const oldPath = path.join(UPLOADS_ROOT, current.avatar_url.replace(/^\/+/, '').replace(/^uploads\//, ''));
-      fs.promises.unlink(oldPath).catch(() => undefined);
-    }
+    await removeStoredAvatar(current?.avatar_url);
 
     return AppBaseResponse.success(res, updated, 'Foto profil berhasil diperbarui');
   });
@@ -155,10 +190,7 @@ export class UserController {
       throw AppError.notFound('User not found', 'USER_NOT_FOUND');
     }
 
-    if (current.avatar_url?.startsWith('/uploads/')) {
-      const oldPath = path.join(UPLOADS_ROOT, current.avatar_url.replace(/^\/+/, '').replace(/^uploads\//, ''));
-      fs.promises.unlink(oldPath).catch(() => undefined);
-    }
+    await removeStoredAvatar(current.avatar_url);
 
     return AppBaseResponse.success(res, { ...updated, avatar_url: '' }, 'Foto profil berhasil dihapus');
   });

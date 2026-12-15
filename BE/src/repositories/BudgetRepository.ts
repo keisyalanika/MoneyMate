@@ -28,7 +28,9 @@ const spentSubquery = Prisma.sql`
       AND (
         (b.start_date IS NOT NULL AND b.end_date IS NOT NULL
           AND t.date >= b.start_date AND t.date <= b.end_date)
-        OR (b.start_date IS NULL AND MONTH(t.date) = b.month AND YEAR(t.date) = b.year)
+        OR (b.start_date IS NULL
+          AND EXTRACT(MONTH FROM t.date) = b.month
+          AND EXTRACT(YEAR FROM t.date) = b.year)
       )
   ), 0) AS spent_amount
 `;

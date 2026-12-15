@@ -7,6 +7,7 @@ class TransactionModel {
   final String categoryName;
   final String categoryIcon;
   final String date;
+  final String? createdAt;
   final String? name;
   final String? notes;
 
@@ -19,6 +20,7 @@ class TransactionModel {
     required this.categoryName,
     required this.categoryIcon,
     required this.date,
+    this.createdAt,
     this.name,
     this.notes,
   });
@@ -33,6 +35,7 @@ class TransactionModel {
       categoryName: json['category_name'] ?? json['categoryName'] ?? 'Lainnya',
       categoryIcon: json['category_icon'] ?? json['categoryIcon'] ?? 'tag',
       date: json['date']?.toString() ?? '',
+      createdAt: (json['created_at'] ?? json['createdAt'])?.toString(),
       name: json['name'],
       notes: json['note'] ?? json['notes'],
     );

@@ -14,7 +14,12 @@ void showPasswordResetSuccessModal(BuildContext context) {
           color: Colors.white,
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+        padding: EdgeInsets.fromLTRB(
+          24,
+          16,
+          24,
+          16 + MediaQuery.of(context).padding.bottom,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -101,26 +106,30 @@ void showPasswordResetSuccessModal(BuildContext context) {
 
             // Informasi Waktu & Perangkat
             Container(
+              width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
                 color: const Color(0xFFFAF0E6),
                 borderRadius: BorderRadius.circular(30),
               ),
               child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: const [
-                  Icon(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(
                     Icons.verified_user_outlined,
                     size: 16,
                     color: Color(0xFF8C4A27),
                   ),
-                  SizedBox(width: 6),
-                  Text(
-                    'Keamanan akun berhasil diperbarui di perangkat ini.',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      color: Color(0xFF8C4A27),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      'Keamanan akun berhasil diperbarui di perangkat ini.',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: Color(0xFF8C4A27),
+                      ),
                     ),
                   ),
                 ],

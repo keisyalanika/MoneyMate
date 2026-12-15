@@ -30,7 +30,16 @@ export class IncomeSourceController {
 
   // ---- DELETE income source ----
   removeIncomeSource = asyncHandler(async (req: AuthRequest, res: Response) => {
-    const deleted = await this.incomeSources.deleteIncomeSource(Number(req.params.id));
+    const sourceId = Number(req.params.id);
+    const existing = await this.incomeSources.getIncomeSourceById(sourceId);
+    if (
+      !existing ||
+      (req.user!.role !== 'admin' && existing.user_id !== req.user!.id)
+    ) {
+      throw AppError.notFound('Income source not found', 'INCOME_SOURCE_NOT_FOUND');
+    }
+
+    const deleted = await this.incomeSources.deleteIncomeSource(sourceId);
     if (!deleted) {
       throw AppError.notFound('Income source not found', 'INCOME_SOURCE_NOT_FOUND');
     }

@@ -7,6 +7,7 @@ export interface CreateIncomeSourceData {
 
 export interface IIncomeSourceRepository {
   findByUser(userId: number): Promise<IncomeSource[]>;
+  findById(id: number): Promise<IncomeSource | null>;
   create(data: CreateIncomeSourceData): Promise<IncomeSource>;
   remove(id: number): Promise<boolean>;
 }

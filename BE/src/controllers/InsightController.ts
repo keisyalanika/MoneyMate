@@ -38,7 +38,16 @@ export class InsightController {
 
   // ---- DELETE insight ----
   deleteInsight = asyncHandler(async (req: AuthRequest, res: Response) => {
-    const deleted = await this.insights.deleteInsight(Number(req.params.id));
+    const insightId = Number(req.params.id);
+
+    if (req.user!.role !== 'admin') {
+      const own = await this.insights.getInsights(req.user!.id);
+      if (!own.some((insight) => insight.id === insightId)) {
+        throw AppError.notFound('Insight not found', 'INSIGHT_NOT_FOUND');
+      }
+    }
+
+    const deleted = await this.insights.deleteInsight(insightId);
     if (!deleted) {
       throw AppError.notFound('Insight not found', 'INSIGHT_NOT_FOUND');
     }

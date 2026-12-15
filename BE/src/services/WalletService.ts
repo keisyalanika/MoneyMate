@@ -1,4 +1,5 @@
 import { categoryRepository, walletRepository } from '../repositories';
+import { AppError } from '../errors/AppError';
 import { TransactionService, transactionService } from './TransactionService';
 
 export class WalletService {
@@ -74,6 +75,9 @@ export class WalletService {
     adjustment: { type: 'add' | 'subtract'; amount: number; note?: string; category_id?: number }
   ) {
     let wallet = await this.wallets.findById(walletId);
+    if (wallet && wallet.user_id !== userId) {
+      throw AppError.forbidden('Dompet ini bukan milik pengguna.', 'WALLET_FORBIDDEN');
+    }
     if (!wallet) {
       const userWallets = await this.wallets.findByUser(userId);
       if (userWallets.length > 0) {
@@ -120,9 +124,7 @@ export class WalletService {
       });
     } catch (error) {
       console.warn('[Wallet] Could not log adjustment transaction:', (error as Error).message);
-      const newBalance = isAdd
-        ? wallet.balance + amount
-        : Math.max(0, wallet.balance - amount);
+      const newBalance = isAdd ? wallet.balance + amount : wallet.balance - amount;
       await this.wallets.setBalance(walletId, newBalance);
     }
 

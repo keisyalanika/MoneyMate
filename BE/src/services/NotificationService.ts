@@ -32,16 +32,16 @@ export class NotificationService {
     return deviceTokenRepository.removeByToken(token);
   }
 
-  markAsRead(id: number) {
-    return this.notifications.markAsRead(id);
+  markAsRead(id: number, userId: number) {
+    return this.notifications.markAsRead(id, userId);
   }
 
   markAllAsRead(userId: number) {
     return this.notifications.markAllAsRead(userId);
   }
 
-  deleteNotification(id: number) {
-    return this.notifications.remove(id);
+  deleteNotification(id: number, userId?: number) {
+    return this.notifications.remove(id, userId);
   }
 
   countUnread(userId: number) {

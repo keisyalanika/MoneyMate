@@ -45,13 +45,13 @@ async function main() {
         data: {
           userId: user.id,
           name: 'Dompet Utama',
-          balance: Math.max(0, ledger),
+          balance: ledger,
           currency: 'IDR',
           isDefault: true,
         },
       });
       console.log(
-        `[reconcile] user ${user.id} ${user.email}: buat dompet saldo ${Math.max(0, ledger)}`
+        `[reconcile] user ${user.id} ${user.email}: buat dompet saldo ${ledger}`
       );
       continue;
     }

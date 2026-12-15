@@ -1,5 +1,9 @@
 # MoneyMate - Entity Relationship Diagram (ERD)
 
+> ⚠️ Diagram di bawah adalah rancangan lama. Sumber kebenaran skema ada di
+> `BE/prisma/schema.prisma` (PostgreSQL). Beberapa entitas/relasi (mis. wallet →
+> transaction, id string) sudah berubah.
+
 Berikut adalah perancangan relasi antar entitas database MoneyMate yang digunakan oleh Backend API, Frontend Admin, dan Mobile User App.
 
 ```mermaid

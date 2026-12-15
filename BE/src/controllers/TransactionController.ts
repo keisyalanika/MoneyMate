@@ -1,4 +1,4 @@
-import { Request, Response } from 'express';
+import { Response } from 'express';
 import { transactionService } from '../services';
 import { AuthRequest } from '../middleware/authMiddleware';
 import { asyncHandler } from '../middleware/asyncHandler';
@@ -39,9 +39,12 @@ export class TransactionController {
   });
 
   // ---- GET single transaction ----
-  getTransaction = asyncHandler(async (req: Request, res: Response) => {
+  getTransaction = asyncHandler(async (req: AuthRequest, res: Response) => {
     const transaction = await this.transactions.getTransactionById(Number(req.params.id));
-    if (!transaction) {
+    if (
+      !transaction ||
+      (req.user!.role !== 'admin' && transaction.user_id !== req.user!.id)
+    ) {
       throw AppError.notFound('Transaction not found', 'TRANSACTION_NOT_FOUND');
     }
     return AppBaseResponse.success(res, transaction);
@@ -65,7 +68,15 @@ export class TransactionController {
     if (resolvedCategoryId) catId = resolvedCategoryId;
 
     if (!catId || isNaN(catId)) {
-      catId = txType === 'income' ? 8 : 1;
+      const fallbackId = await this.transactions.resolveDefaultCategoryId(txType);
+      if (fallbackId) catId = fallbackId;
+    }
+
+    if (!catId || isNaN(catId)) {
+      throw AppError.badRequest(
+        'Kategori transaksi tidak ditemukan. Jalankan seed kategori terlebih dahulu.',
+        'CATEGORY_NOT_FOUND'
+      );
     }
 
     const transactionDate = date || new Date().toISOString().slice(0, 10);
@@ -92,7 +103,15 @@ export class TransactionController {
   });
 
   // ---- UPDATE transaction ----
-  updateTransaction = asyncHandler(async (req: Request, res: Response) => {
+  updateTransaction = asyncHandler(async (req: AuthRequest, res: Response) => {
+    const existing = await this.transactions.getTransactionById(Number(req.params.id));
+    if (
+      !existing ||
+      (req.user!.role !== 'admin' && existing.user_id !== req.user!.id)
+    ) {
+      throw AppError.notFound('Transaction not found', 'TRANSACTION_NOT_FOUND');
+    }
+
     if (req.body?.date && isFutureDate(String(req.body.date))) {
       throw AppError.badRequest(
         'Tanggal transaksi tidak boleh melebihi hari ini.',

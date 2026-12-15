@@ -20,6 +20,7 @@ class _GoalsScreenState extends State<GoalsScreen> {
   bool _isLoading = true;
   int _selectedFilterIndex = 0; // 0: Semua, 1: Berjalan, 2: Tercapai, 3: Draf
   bool _showTutorial = true; // Tutorial banner untuk V2 Usability
+  String? _pinnedGoalId;
 
   @override
   void initState() {
@@ -32,13 +33,37 @@ class _GoalsScreenState extends State<GoalsScreen> {
     setState(() => _isLoading = true);
     final data = await ApiService.fetchGoals();
     final drafts = await DraftGoalService.getDraftGoals();
+    final pinned = await ApiService.getPinnedGoalId();
     if (mounted) {
       setState(() {
         _goals = data;
         _draftGoals = drafts;
+        _pinnedGoalId = pinned;
         _isLoading = false;
       });
     }
+  }
+
+  Future<void> _togglePin(Map<String, dynamic> goal) async {
+    final goalId = goal['id']?.toString() ?? '';
+    if (goalId.isEmpty) return;
+
+    final isPinned = _pinnedGoalId == goalId;
+    await ApiService.setPinnedGoalId(isPinned ? null : goalId);
+    if (!mounted) return;
+    setState(() {
+      _pinnedGoalId = isPinned ? null : goalId;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          isPinned
+              ? 'Goal dilepas dari dashboard.'
+              : 'Goal disematkan ke dashboard.',
+        ),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
   }
 
   Future<void> _openDraft(Map<String, dynamic> draft) async {
@@ -133,6 +158,98 @@ class _GoalsScreenState extends State<GoalsScreen> {
     }
   }
 
+  DateTime? _parseGoalDeadline(dynamic deadline) {
+    if (deadline == null) return null;
+    final raw = deadline.toString().trim();
+    if (raw.isEmpty || raw == 'null') return null;
+    final parsed = DateTime.tryParse(raw);
+    if (parsed == null) return null;
+    return DateTime(parsed.year, parsed.month, parsed.day);
+  }
+
+  bool _isGoalDone(Map<String, dynamic> goal) {
+    final flag = goal['is_completed'];
+    if (flag == 1 || flag == true || flag?.toString() == '1') return true;
+    final collected = double.tryParse('${goal['current_amount'] ?? 0}') ?? 0.0;
+    final target = double.tryParse('${goal['target_amount'] ?? 0}') ?? 0.0;
+    return target > 0 && collected >= target;
+  }
+
+  int _overdueDays(Map<String, dynamic> goal) {
+    final deadline = _parseGoalDeadline(goal['deadline']);
+    if (deadline == null) return 0;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final diff = today.difference(deadline).inDays;
+    return diff > 0 ? diff : 0;
+  }
+
+  bool _isGoalOverdue(Map<String, dynamic> goal) {
+    if (_isGoalDone(goal)) return false;
+    return _overdueDays(goal) > 0;
+  }
+
+  Future<void> _editDeadline(Map<String, dynamic> goal) async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final current = _parseGoalDeadline(goal['deadline']);
+    final initialDate =
+        (current != null && current.isAfter(today)) ? current : today.add(const Duration(days: 1));
+
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initialDate,
+      firstDate: today,
+      lastDate: DateTime(2101),
+      helpText: 'ATUR TENGGAT GOAL',
+      cancelText: 'BATAL',
+      confirmText: 'SIMPAN',
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: const ColorScheme.light(
+              primary: AppColors.primaryBrown,
+              onPrimary: Colors.white,
+              onSurface: AppColors.textDark,
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+    if (picked == null) return;
+
+    final formatted =
+        '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
+    final updated = await ApiService.updateGoal(goal['id'], {'deadline': formatted});
+    if (!mounted) return;
+    if (updated == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(ApiService.lastGoalError ?? 'Gagal memperbarui tenggat goal.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+    setState(() {
+      final idx = _goals.indexWhere(
+        (g) => g['id']?.toString() == goal['id']?.toString(),
+      );
+      if (idx >= 0) {
+        _goals[idx] = Map<String, dynamic>.from(_goals[idx])..addAll(updated);
+        _goals[idx]['deadline'] = formatted;
+      }
+    });
+    _loadGoals();
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Tenggat goal berhasil diperbarui.'),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final double totalCollected = _goals.fold<double>(
@@ -144,7 +261,7 @@ class _GoalsScreenState extends State<GoalsScreen> {
       (sum, g) => sum + (double.tryParse('${g['target_amount'] ?? 0}') ?? 0),
     );
     final double progressPercent = totalTarget > 0 ? (totalCollected / totalTarget).clamp(0.0, 1.0) : 0.0;
-    final int activeCount = _goals.where((g) => (g['is_completed'] == 1 || g['is_completed'] == true) ? false : true).length;
+    final int activeCount = _goals.where((g) => !_isGoalDone(g)).length;
     final int completedCount = _goals.length - activeCount;
 
     return Scaffold(
@@ -436,7 +553,7 @@ class _GoalsScreenState extends State<GoalsScreen> {
                       }
 
                       final filteredGoals = _goals.where((g) {
-                        final bool isDone = g['is_completed'] == 1 || g['is_completed'] == true;
+                        final bool isDone = _isGoalDone(g);
                         if (_selectedFilterIndex == 1) return !isDone;
                         if (_selectedFilterIndex == 2) return isDone;
                         return true;
@@ -489,26 +606,74 @@ class _GoalsScreenState extends State<GoalsScreen> {
                             final double target = double.tryParse('${g['target_amount'] ?? 0}') ?? 1.0;
                             final double pct = target > 0 ? (collected / target).clamp(0.0, 1.0) : 0.0;
                             final double shortage = (target - collected).clamp(0.0, double.infinity);
-                            final bool isDone = g['is_completed'] == 1 || g['is_completed'] == true;
+                            final bool isDone = _isGoalDone(g);
+                            final bool isOverdue = _isGoalOverdue(g);
+                            final int overdueDays = _overdueDays(g);
+
+                            final String statusText;
+                            final Color statusColor;
+                            final Color progressColor;
+                            if (isDone) {
+                              statusText = 'Tercapai';
+                              statusColor = const Color(0xFF10B981);
+                              progressColor = const Color(0xFF10B981);
+                            } else if (isOverdue) {
+                              statusText = 'Terlewat';
+                              statusColor = const Color(0xFFDC2626);
+                              progressColor = const Color(0xFFDC2626);
+                            } else {
+                              statusText = 'On Track';
+                              statusColor = const Color(0xFFF59E0B);
+                              progressColor = AppColors.primaryBrown;
+                            }
+
+                            final String subtitle;
+                            if (isDone) {
+                              subtitle = g['deadline'] != null
+                                  ? 'Batas Waktu: ${_formatDeadlineDisplay(g['deadline'])}'
+                                  : 'Target Tabungan Tercapai';
+                            } else if (isOverdue) {
+                              subtitle =
+                                  'Batas Waktu: ${_formatDeadlineDisplay(g['deadline'])} • Terlewat $overdueDays hari';
+                            } else if (g['deadline'] != null) {
+                              subtitle = 'Batas Waktu: ${_formatDeadlineDisplay(g['deadline'])}';
+                            } else {
+                              subtitle = 'Target Tabungan Pribadi';
+                            }
+
+                            final String estimate;
+                            if (isDone) {
+                              estimate = 'Goal Selesai';
+                            } else if (isOverdue) {
+                              estimate = 'Tenggat terlewat $overdueDays hari';
+                            } else {
+                              estimate = 'Sedang Berjalan';
+                            }
 
                             return Padding(
                               padding: const EdgeInsets.only(bottom: 16),
                               child: _buildGoalItem(
                                 context: context,
                                 goal: g,
-                                category: isDone ? 'SELESAI' : 'TARGET FINANSIAL',
-                                statusText: isDone ? 'Tercapai' : 'On Track',
-                                statusColor: isDone ? const Color(0xFF10B981) : const Color(0xFFF59E0B),
+                                category: isDone
+                                    ? 'SELESAI'
+                                    : (isOverdue ? 'TARGET TERLEWAT' : 'TARGET FINANSIAL'),
+                                statusText: statusText,
+                                statusColor: statusColor,
                                 title: g['title'] ?? 'Goal',
-                                subtitle: g['deadline'] != null ? 'Batas Waktu: ${_formatDeadlineDisplay(g['deadline'])}' : 'Target Tabungan Pribadi',
+                                subtitle: subtitle,
                                 icon: _getGoalIcon(g['icon']),
                                 collected: _formatRp(collected),
                                 target: _formatRp(target),
                                 shortage: shortage > 0 ? 'Kurang ${_formatRp(shortage)}' : 'Target Terpenuhi!',
                                 percent: (pct * 100).round(),
-                                estimate: isDone ? 'Goal Selesai' : 'Sedang Berjalan',
-                                progressColor: isDone ? const Color(0xFF10B981) : AppColors.primaryBrown,
+                                estimate: estimate,
+                                progressColor: progressColor,
                                 isHeaderOrange: !isDone,
+                                deadlineButtonLabel: isDone
+                                    ? null
+                                    : (isOverdue ? 'Atur Ulang Tenggat' : 'Atur Tenggat Waktu'),
+                                onEditDeadline: isDone ? null : () => _editDeadline(g),
                               ),
                             );
                           }).toList(),
@@ -697,7 +862,10 @@ class _GoalsScreenState extends State<GoalsScreen> {
     required String estimate,
     required Color progressColor,
     bool isHeaderOrange = false,
+    String? deadlineButtonLabel,
+    VoidCallback? onEditDeadline,
   }) {
+    final isPinned = _pinnedGoalId == goal['id']?.toString();
     return GestureDetector(
       onTap: () async {
         await Navigator.push(
@@ -735,18 +903,35 @@ class _GoalsScreenState extends State<GoalsScreen> {
                 children: [
                   Row(
                     children: [
-                      Icon(Icons.circle, size: 8, color: isHeaderOrange ? const Color(0xFFF59E0B) : const Color(0xFF10B981)),
+                      Icon(Icons.circle, size: 8, color: statusColor),
                       const SizedBox(width: 8),
                       Text(category, style: const TextStyle(color: Colors.white70, fontSize: 10, letterSpacing: 1, fontWeight: FontWeight.bold)),
                     ],
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: statusColor.withOpacity(0.2),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(statusText, style: TextStyle(color: statusColor, fontSize: 10, fontWeight: FontWeight.bold)),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+                        tooltip: isPinned ? 'Lepas dari dashboard' : 'Sematkan ke dashboard',
+                        onPressed: () => _togglePin(goal),
+                        icon: Icon(
+                          isPinned ? Icons.push_pin : Icons.push_pin_outlined,
+                          size: 18,
+                          color: isPinned ? const Color(0xFFF59E0B) : Colors.white70,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: statusColor.withOpacity(0.2),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(statusText, style: TextStyle(color: statusColor, fontSize: 10, fontWeight: FontWeight.bold)),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -832,6 +1017,29 @@ class _GoalsScreenState extends State<GoalsScreen> {
                       Text('$percent%', style: const TextStyle(color: AppColors.textDark, fontSize: 11, fontWeight: FontWeight.bold)),
                     ],
                   ),
+                  if (onEditDeadline != null) ...[
+                    const SizedBox(height: 14),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 40,
+                      child: OutlinedButton.icon(
+                        onPressed: onEditDeadline,
+                        icon: const Icon(Icons.edit_calendar_outlined, size: 16),
+                        label: Text(
+                          deadlineButtonLabel ?? 'Atur Tenggat Waktu',
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.primaryBrown,
+                          side: const BorderSide(color: Color(0xFFE3D6C8)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),

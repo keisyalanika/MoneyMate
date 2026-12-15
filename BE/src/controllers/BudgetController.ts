@@ -52,7 +52,16 @@ export class BudgetController {
 
   // ---- UPDATE budget ----
   updateBudget = asyncHandler(async (req: AuthRequest, res: Response) => {
-    const updated = await this.budgets.updateBudget(Number(req.params.id), req.body);
+    const budgetId = Number(req.params.id);
+    const existing = await this.budgets.getBudgetById(budgetId);
+    if (
+      !existing ||
+      (req.user!.role !== 'admin' && existing.user_id !== req.user!.id)
+    ) {
+      throw AppError.notFound('Budget not found', 'BUDGET_NOT_FOUND');
+    }
+
+    const updated = await this.budgets.updateBudget(budgetId, req.body);
     if (!updated) {
       throw AppError.notFound('Budget not found', 'BUDGET_NOT_FOUND');
     }
@@ -61,7 +70,16 @@ export class BudgetController {
 
   // ---- DELETE budget ----
   deleteBudget = asyncHandler(async (req: AuthRequest, res: Response) => {
-    const deleted = await this.budgets.deleteBudget(Number(req.params.id));
+    const budgetId = Number(req.params.id);
+    const existing = await this.budgets.getBudgetById(budgetId);
+    if (
+      !existing ||
+      (req.user!.role !== 'admin' && existing.user_id !== req.user!.id)
+    ) {
+      throw AppError.notFound('Budget not found', 'BUDGET_NOT_FOUND');
+    }
+
+    const deleted = await this.budgets.deleteBudget(budgetId);
     if (!deleted) {
       throw AppError.notFound('Budget not found', 'BUDGET_NOT_FOUND');
     }

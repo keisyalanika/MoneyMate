@@ -23,8 +23,12 @@ export class ReportController {
       throw AppError.badRequest('report_type is required', 'VALIDATION_ERROR');
     }
 
+    // Non-admin hanya boleh membuat report untuk dirinya sendiri.
+    const targetUserId =
+      req.user!.role === 'admin' ? (user_id ?? req.user!.id) : req.user!.id;
+
     const report = await this.reports.createReport({
-      user_id: user_id || req.user!.id,
+      user_id: targetUserId,
       generated_by: req.user!.id,
       report_type,
       title,
@@ -37,7 +41,16 @@ export class ReportController {
 
   // ---- DELETE report ----
   deleteReport = asyncHandler(async (req: AuthRequest, res: Response) => {
-    const deleted = await this.reports.deleteReport(Number(req.params.id));
+    const reportId = Number(req.params.id);
+
+    if (req.user!.role !== 'admin') {
+      const own = await this.reports.getReports({ user_id: req.user!.id });
+      if (!own.some((report) => report.id === reportId)) {
+        throw AppError.notFound('Report not found', 'REPORT_NOT_FOUND');
+      }
+    }
+
+    const deleted = await this.reports.deleteReport(reportId);
     if (!deleted) {
       throw AppError.notFound('Report not found', 'REPORT_NOT_FOUND');
     }

@@ -16,6 +16,7 @@ export function useNotifications(query: { search?: string; type?: string }) {
     queryKey: notificationKeys.list(query),
     queryFn: () => notificationService.list(query),
     placeholderData: (previous) => previous,
+    refetchInterval: 20_000,
   });
 }
 

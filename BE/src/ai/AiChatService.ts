@@ -385,6 +385,62 @@ export class AiChatService {
       }
     }
 
+    // Jaring pengaman: bila model menjawab seolah sudah membuat usulan tetapi
+    // tidak benar-benar memanggil tool, buat usulan secara deterministik agar
+    // kartu konfirmasi dan pesan balasan selalu sinkron.
+    if (!pendingHandled && proposals.length === 0 && reply) {
+      try {
+        const text = message.toLowerCase();
+        const amount = parseAmount(message);
+        const wantsBudget = /budget|anggaran/.test(text);
+        const wantsGoal = /goal|target|nabung|tabung/.test(text);
+        const wantsTransaction =
+          /catat|pengeluaran|pemasukan|beli|bayar|gaji|masuk|makan|minum|kopi|jajan|transport|ojek|bensin|belanja|tagihan|nonton|obat|kantin/.test(
+            text
+          ) && !wantsGoal && !wantsBudget;
+        const budgetCreate = /buat|bikin|atur|set|pasang|tambah|tetapkan|rencanakan|kasih/.test(text);
+
+        if (wantsBudget && budgetCreate && amount !== null) {
+          const categoryName = await findExplicitCategoryName(message, "expense");
+          if (categoryName) {
+            const budgetArgs = {
+              amount,
+              category_name: categoryName,
+              ...deriveBudgetPeriodArgs(message),
+            };
+            pendingBudgetActions.set(conversationId, {
+              args: budgetArgs,
+              updatedAt: Date.now(),
+            });
+            reply = `${describeBudgetRecommendation(budgetArgs)} Mau aku buatkan budget sesuai rekomendasi ini?`;
+          }
+        } else if (wantsGoal && amount !== null) {
+          const proposal = await executeWriteTool("propose_goal", userId, {
+            title: extractGoalTitle(message),
+            target_amount: amount,
+            deadline: parseGoalDeadline(message),
+          });
+          proposals.push(proposal);
+          reply = describeProposal(proposal);
+        } else if (wantsTransaction && amount !== null) {
+          const type = /pemasukan|gaji|masuk|terima/.test(text) ? "income" : "expense";
+          const categoryName = await guessCategoryName(message, type);
+          const proposal = await executeWriteTool("propose_transaction", userId, {
+            type,
+            amount,
+            category_name: categoryName,
+          });
+          proposals.push(proposal);
+          reply = describeProposal(proposal);
+        }
+      } catch (fallbackError) {
+        console.warn(
+          "[AI] Gagal menyiapkan usulan fallback:",
+          (fallbackError as Error).message
+        );
+      }
+    }
+
     if (!reply && !pendingHandled) {
       reply = await this.mockReply(userId, message, proposals, {
         conversationId,
@@ -399,8 +455,8 @@ export class AiChatService {
       reply,
       action:
         proposals.length > 0
-          ? (structured?.action ?? proposalAction(proposals))
-          : "none",
+          ? proposalAction(proposals)
+          : (structured?.action ?? "none"),
       confidence: structured?.confidence ?? "medium",
     });
 

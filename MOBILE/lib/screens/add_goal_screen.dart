@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../navigation/navigator_key.dart';
 import '../services/auth_provider.dart';
 import '../utils/theme.dart';
 import '../utils/currency_formatter.dart';
@@ -670,23 +672,32 @@ class _AddGoalScreenState extends State<AddGoalScreen> {
                             '${_selectedDeadline.year}-${_selectedDeadline.month.toString().padLeft(2, '0')}-${_selectedDeadline.day.toString().padLeft(2, '0')}';
 
                         setState(() => _isSaving = true);
-                        final success = await ApiService.addGoal({
+                        final payload = <String, dynamic>{
                           'title': rawTitle,
                           'target_amount': parsedAmount,
                           'current_amount': initialAmount,
                           'initial_deposit': initialAmount,
                           'icon': _getIconName(_selectedIcon),
                           'deadline': deadlineStr,
-                        });
-                        if (!mounted) return;
+                        };
+
+                        // Optimistic: simpan lokal & tutup layar seketika.
+                        final saved =
+                            await ApiService.addGoalOptimistic(payload);
+                        if (!context.mounted) return;
                         setState(() => _isSaving = false);
 
-                        if (!success) {
+                        final auth = Provider.of<AuthProvider>(
+                          context,
+                          listen: false,
+                        );
+
+                        if (saved['success'] != true || saved['item'] == null) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text(
                                 ApiService.lastGoalError ??
-                                    'Gagal menyimpan goal. Periksa saldo dompet aplikasi atau koneksi.',
+                                    'Gagal menyimpan goal. Periksa koneksi.',
                               ),
                               backgroundColor: const Color(0xFFDC2626),
                               behavior: SnackBarBehavior.floating,
@@ -695,18 +706,14 @@ class _AddGoalScreenState extends State<AddGoalScreen> {
                           return;
                         }
 
+                        final item =
+                            Map<String, dynamic>.from(saved['item'] as Map);
+
                         if (widget.initialDraft != null &&
                             widget.initialDraft!['id'] != null) {
                           await DraftGoalService.deleteDraftGoal(
                             widget.initialDraft!['id'],
                           );
-                        }
-
-                        if (initialAmount > 0) {
-                          await Provider.of<AuthProvider>(
-                            context,
-                            listen: false,
-                          ).fetchWallets();
                         }
 
                         if (context.mounted) {
@@ -719,6 +726,26 @@ class _AddGoalScreenState extends State<AddGoalScreen> {
                           );
                           Navigator.pop(context, true);
                         }
+
+                        // Sinkron ke server di background; UI tidak menunggu.
+                        unawaited(
+                          ApiService.syncCreatedGoal(item, payload).then((ok) async {
+                            if (!ok) {
+                              appScaffoldMessengerKey.currentState?.showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    ApiService.lastGoalError ??
+                                        'Gagal menyinkronkan goal ke server.',
+                                  ),
+                                  backgroundColor: const Color(0xFFDC2626),
+                                  behavior: SnackBarBehavior.floating,
+                                ),
+                              );
+                            } else if (initialAmount > 0) {
+                              await auth.fetchWallets();
+                            }
+                          }),
+                        );
                       },
                 icon: _isSaving
                     ? const SizedBox(

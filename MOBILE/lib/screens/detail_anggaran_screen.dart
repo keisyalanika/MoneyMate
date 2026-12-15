@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import '../navigation/navigator_key.dart';
 import '../models/transaction_model.dart';
 import '../services/api_service.dart';
 import '../utils/budget_icons.dart';
@@ -106,7 +108,12 @@ class _DetailAnggaranScreenState extends State<DetailAnggaranScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (ctx) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+        padding: EdgeInsets.fromLTRB(
+          24,
+          16,
+          24,
+          16 + MediaQuery.of(ctx).padding.bottom,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -335,7 +342,9 @@ class _DetailAnggaranScreenState extends State<DetailAnggaranScreen> {
         builder: (ctx, setSheetState) {
           return Padding(
             padding: EdgeInsets.only(
-              bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
+              bottom: MediaQuery.of(ctx).viewInsets.bottom +
+                  MediaQuery.of(ctx).padding.bottom +
+                  20,
               left: 20,
               right: 20,
               top: 12,
@@ -640,29 +649,11 @@ class _DetailAnggaranScreenState extends State<DetailAnggaranScreen> {
                         final String? budgetId = _category['id']?.toString();
                         final bool isNewBudget =
                             budgetId == null || budgetId.isEmpty || budgetId == 'null';
-                        final bool ok;
-                        if (isNewBudget) {
-                          ok = await ApiService.addBudget({
-                            'category_id': int.tryParse(_category['categoryId']?.toString() ?? '') ?? 0,
-                            'amount': newLimit,
-                            'month': _toInt(_category['month']),
-                            'year': _toInt(_category['year']),
-                          });
-                        } else {
-                          ok = await ApiService.updateBudget(
-                            budgetId,
-                            amount: newLimit,
-                          );
-                        }
-                        if (!ctx.mounted) return;
-                        if (!ok) {
-                          ScaffoldMessenger.of(ctx).showSnackBar(
-                            const SnackBar(content: Text('Gagal menyimpan anggaran. Periksa koneksi ke server.')),
-                          );
-                          return;
-                        }
-                        if (!mounted) return;
+                        // Simpan kondisi sebelumnya untuk rollback bila gagal.
+                        final prevCategory = Map<String, dynamic>.from(_category);
 
+                        // Optimistic: perbarui tampilan & tutup sheet seketika,
+                        // lalu simpan ke server di background.
                         setState(() {
                           _category['limit'] = newLimit;
                           final double pct = (_toInt(_category['spent']) / newLimit) * 100;
@@ -693,6 +684,35 @@ class _DetailAnggaranScreenState extends State<DetailAnggaranScreen> {
                           newLimit,
                           alertPercent: alertPercent,
                         );
+
+                        unawaited(() async {
+                          final bool ok;
+                          if (isNewBudget) {
+                            ok = await ApiService.addBudget({
+                              'category_id': int.tryParse(_category['categoryId']?.toString() ?? '') ?? 0,
+                              'amount': newLimit,
+                              'month': _toInt(_category['month']),
+                              'year': _toInt(_category['year']),
+                            });
+                          } else {
+                            ok = await ApiService.updateBudget(
+                              budgetId,
+                              amount: newLimit,
+                            );
+                          }
+                          if (ok || !mounted) return;
+                          setState(() {
+                            _category
+                              ..clear()
+                              ..addAll(prevCategory);
+                          });
+                          widget.onUpdate(_category);
+                          appScaffoldMessengerKey.currentState?.showSnackBar(
+                            const SnackBar(
+                              content: Text('Gagal menyimpan anggaran. Periksa koneksi ke server.'),
+                            ),
+                          );
+                        }());
                       },
                       icon: const Icon(Icons.check_rounded, color: Colors.white, size: 18),
                       label: const Text(
@@ -782,7 +802,12 @@ class _DetailAnggaranScreenState extends State<DetailAnggaranScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (ctx) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+        padding: EdgeInsets.fromLTRB(
+          24,
+          16,
+          24,
+          16 + MediaQuery.of(ctx).padding.bottom,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
